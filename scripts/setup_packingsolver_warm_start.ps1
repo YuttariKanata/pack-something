@@ -70,7 +70,16 @@ if (-not (Test-Path $PythonExe)) {
 
 Invoke-Checked uv @("pip", "install", "--python", $PythonExe, "scikit-build-core>=0.11", "cmake>=3.28")
 $env:PATH = (Join-Path $VenvDir "Scripts") + ";" + $env:PATH
-Invoke-Checked uv @("pip", "install", "--python", $PythonExe, "--no-build-isolation", "--reinstall", "--editable", $SolverDir)
+$BuildDir = Join-Path $env:TEMP "packingsolver-warm-start-build"
+
+Invoke-Checked uv @(
+    "pip", "install",
+    "--python", $PythonExe,
+    "--no-build-isolation",
+    "--reinstall",
+    "-Cbuild-dir=$BuildDir",
+    "--editable", $SolverDir
+)
 
 Invoke-Checked $PythonExe @(
     "-c",
