@@ -55,7 +55,7 @@ Run the earlier compaction-first baseline:
 uv run python .\compact.py .\submission.csv --output-dir .\results\compact --seconds 300 --seed 20261220
 ~~~
 
-The reported 300-second run improved the greedy 783.47 km seed to 763.63 km. This remains the baseline for the continuation experiment.
+The reported 300-second run improved the greedy 783.47 km seed to 763.63 km. This result is retained as a compaction baseline; the multiscale search instead starts from the 698.22 km world-record seed.
 
 ## Tests
 
