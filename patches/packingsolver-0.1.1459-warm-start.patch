@@ -7,7 +7,7 @@ diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
  #include "packingsolver/irregular/solution_builder.hpp"
 +#include "../../src/irregular/local_search.hpp"
 
-@@ -747,12 +748,57 @@
+@@ -747,11 +748,70 @@
      m.def("optimize",
              [](std::shared_ptr<Instance> instance, const OptimizeParameters& parameters) {
                  return run_optimize<Instance, irregular::Output>(
