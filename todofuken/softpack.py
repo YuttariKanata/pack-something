@@ -4,9 +4,9 @@ r"""Continuation-style packing with smoothed outlines and virtual thickness.
 Run from todofuken/:
     uv run python .\softpack.py .\results\compact\best.csv --seconds 600
 
-The smoothed/inflated outlines are only a temporary interaction potential.
-The actual prefectures are always moved rigidly and every proposed layout is
-checked with the official integer-geometry overlap predicate in metric.py.
+The smoothed outlines and virtual clearance are only a temporary interaction
+potential. Actual prefectures are always moved rigidly and every proposed
+layout is checked with the official integer-geometry predicate in metric.py.
 """
 from __future__ import annotations
 
@@ -301,7 +301,7 @@ def make_single_proposal(
 
 def save_best(
     pieces: list[compact.Piece], shapes: dict, output: Path, seed: int,
-    iteration: int, stage: str, smoothing: float, thickness: float,
+    iteration: int, stage: str, smoothing: int, thickness: float,
     penalty: float, elapsed: float,
 ) -> None:
     output.mkdir(parents=True, exist_ok=True)
