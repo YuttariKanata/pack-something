@@ -11,9 +11,9 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "packingsolver" }]
+requires-dist = [{ name = "packingsolver", directory = ".deps/packingsolver" }]
 
 [[package]]
 name = "packingsolver"
 version = "0.1.1459"
-source = { path = ".deps/packingsolver" }
+source = { directory = ".deps/packingsolver" }
