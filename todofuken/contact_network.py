@@ -808,10 +808,12 @@ def main() -> None:
         for profile in profiles:
             for direction in ("a_to_b", "b_to_a"):
                 detail = profile[direction]
+                mean_gap = detail["mean_distance_m"]
+                mean_text = f"{mean_gap:.3f} m" if mean_gap is not None else "n/a"
                 print(
                     f"{profile['prefecture_a']}-{profile['prefecture_b']} {direction}: "
                     f"length={detail['near_length_m']:.1f} m, "
-                    f"mean gap={detail['mean_distance_m']:.3f} m, "
+                    f"mean gap={mean_text}, "
                     f"integral={detail['distance_integral_m2']:.1f} m^2, "
                     f"samples={detail['sample_count']}"
                 )
