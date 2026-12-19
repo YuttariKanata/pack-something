@@ -39,6 +39,41 @@ def line_field_piece(x0: float, y0: float, x1: float, y1: float, step_km: float 
 
 
 class ScaleSolverTests(unittest.TestCase):
+    def test_group_wrench_uses_the_group_pivot_and_lever_arm(self):
+        pieces = [
+            SimpleNamespace(bbox=(0, 0, 100, 100)),
+            SimpleNamespace(bbox=(200, 0, 300, 100)),
+        ]
+        states = [
+            line_field_piece(0, 0, 1, 1),
+            line_field_piece(2, 0, 3, 1),
+        ]
+        fx, fy, torque, center, radius = scale_solver.group_wrench(
+            (0, 1), pieces, states, [(1.0, 0.0), (0.0, 1.0)], [0.0, 0.0]
+        )
+        self.assertAlmostEqual(fx, 1.0)
+        self.assertAlmostEqual(fy, 1.0)
+        self.assertAlmostEqual(center[0], 1.5)
+        self.assertAlmostEqual(center[1], 0.5)
+        self.assertAlmostEqual(torque, 1.0)
+        self.assertGreater(radius, 1.0)
+
+    def test_group_field_cost_counts_internal_pairs_once(self):
+        states = [
+            line_field_piece(0, 0, 10, 0),
+            line_field_piece(0, 5, 10, 5),
+            line_field_piece(0, 8, 10, 8),
+        ]
+        replacements = {0: states[0], 1: states[1]}
+        actual = scale_solver.affected_group_field_cost(
+            (0, 1), states, replacements, 10.0, 2.0
+        )
+        expected = sum(
+            scale_solver.pair_interaction(states[i], states[j], 10.0, 2.0, False)[0]
+            for i, j in ((0, 1), (0, 2), (1, 2))
+        )
+        self.assertAlmostEqual(actual, expected)
+
     def test_squeeze_schedule_uses_global_iteration(self):
         self.assertFalse(scale_solver.squeeze_due(119, 120))
         self.assertTrue(scale_solver.squeeze_due(120, 120))
