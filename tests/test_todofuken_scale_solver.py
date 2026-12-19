@@ -39,6 +39,12 @@ def line_field_piece(x0: float, y0: float, x1: float, y1: float, step_km: float 
 
 
 class ScaleSolverTests(unittest.TestCase):
+    def test_squeeze_schedule_uses_global_iteration(self):
+        self.assertFalse(scale_solver.squeeze_due(119, 120))
+        self.assertTrue(scale_solver.squeeze_due(120, 120))
+        self.assertTrue(scale_solver.squeeze_due(240, 120))
+        self.assertFalse(scale_solver.squeeze_due(0, 120))
+
     def test_polygon_area_centroid_sets_torque_origin(self):
         vertices = [(0, 0), (1000, 0), (1000, 600), (0, 600)]
         edges = []
