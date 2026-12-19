@@ -172,7 +172,7 @@ def main() -> int:
     parser.add_argument("--bin-size", type=float, default=None)
     parser.add_argument("--shrink-by", type=float, default=0.02)
     parser.add_argument("--seconds", type=float, default=300.0)
-    parser.add_argument("--spacing", type=float, default=0.01)
+    parser.add_argument("--spacing", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--max-failed", type=int, default=100)
     parser.add_argument(
