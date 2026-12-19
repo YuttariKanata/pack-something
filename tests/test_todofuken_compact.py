@@ -73,6 +73,18 @@ class CompactTests(unittest.TestCase):
             moved[1].x - self.pieces[1].x,
         )
 
+    def test_slide_candidate_is_officially_valid(self):
+        moved = compact.slide_single(
+            self.pieces, index=0, direction=(1.0, 0.0),
+            shapes=self.shapes, max_distance=500, step=100,
+        )
+        if moved is not None:
+            self.assertTrue(
+                compact.valid_replacement(self.pieces, {0: moved})
+            )
+            self.assertEqual(moved.name, self.pieces[0].name)
+            self.assertEqual(moved.angle, self.pieces[0].angle)
+
     def test_single_rotation_keeps_bbox_center(self):
         old = self.pieces[0]
         new = compact.rotate_single(old, 1234, self.shapes)
