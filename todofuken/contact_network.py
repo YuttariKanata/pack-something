@@ -81,6 +81,21 @@ def make_boundary(name: str, angle: int, x: int, y: int, shapes: dict) -> Bounda
     return Boundary(name, vertices, edges, (x0, y0, x1, y1), sum(e.length for e in edges))
 
 
+def _radius_label(radius_km: float) -> str:
+    """Use 3 decimals normally, retaining sub-metre precision when needed."""
+    rounded = round(radius_km, 3)
+    if math.isclose(radius_km, rounded, rel_tol=0.0, abs_tol=1e-12):
+        return f"{rounded:.3f}"
+    return f"{radius_km:.6f}".rstrip("0").rstrip(".")
+
+
+def radii_to_units(radii_km: list[float]) -> list[float]:
+    """Convert km to 0.01-km coordinate units without quantizing the radius."""
+    if not radii_km or any(radius < 0 for radius in radii_km):
+        raise ValueError("radii must be nonnegative and nonempty")
+    return sorted(set(float(radius) * 100.0 for radius in radii_km))
+
+
 def _bbox_gap(a: Edge, b: Edge) -> tuple[int, int]:
     ax0, ay0, ax1, ay1 = a.bbox
     bx0, by0, bx1, by1 = b.bbox
@@ -285,7 +300,7 @@ def _interval_length(edges: list[Edge], by_edge: dict[int, list[tuple[float, flo
 
 
 def analyze_boundary_pair(
-    a: Boundary, b: Boundary, radii_units: list[int],
+    a: Boundary, b: Boundary, radii_units: list[float],
 ) -> dict | None:
     max_radius = max(radii_units)
     ax0, ay0, ax1, ay1 = a.bbox
@@ -293,7 +308,8 @@ def analyze_boundary_pair(
     if max(0, ax0 - bx1, bx0 - ax1) > max_radius or max(0, ay0 - by1, by0 - ay1) > max_radius:
         return None
 
-    cell = max(100, max_radius)
+    pad = math.ceil(max_radius)
+    cell = max(100, pad)
     grid_b = _make_grid(b.edges, cell)
     intervals_a = {r: {} for r in radii_units}
     intervals_b = {r: {} for r in radii_units}
@@ -306,7 +322,7 @@ def analyze_boundary_pair(
 
     for ia, ea in enumerate(a.edges):
         candidate_ids: set[int] = set()
-        for key in _cells_for_box(ea.bbox, max_radius, cell):
+        for key in _cells_for_box(ea.bbox, pad, cell):
             candidate_ids.update(grid_b.get(key, ()))
         for ib in candidate_ids:
             eb = b.edges[ib]
@@ -371,7 +387,7 @@ def analyze_boundary_pair(
     for radius in radii_units:
         la = _interval_length(a.edges, intervals_a[radius])
         lb = _interval_length(b.edges, intervals_b[radius])
-        result["near_lengths"][f"{radius / 100.0:.3f}"] = {
+        result["near_lengths"][_radius_label(radius / 100.0)] = {
             "a_km": la,
             "b_km": lb,
             "balanced_km": min(la, lb),
@@ -383,7 +399,7 @@ def analyze_boundary_pair(
 
 def analyze_layout(layout: list[tuple[str, int, int, int]], shapes: dict,
                    radii_km: list[float]) -> list[dict]:
-    radii_units = sorted(set(round(r * 100) for r in radii_km))
+    radii_units = radii_to_units(radii_km)
     if not radii_units or radii_units[0] < 0:
         raise ValueError("radii must be nonnegative and nonempty")
     boundaries = [make_boundary(name, angle, x, y, shapes) for name, angle, x, y in layout]
@@ -394,18 +410,18 @@ def analyze_layout(layout: list[tuple[str, int, int, int]], shapes: dict,
             if result is not None:
                 rows.append(result)
     rows.sort(key=lambda row: (
-        -row["near_lengths"][f"{radii_units[-1] / 100.0:.3f}"]["balanced_km"],
+        -row["near_lengths"][_radius_label(radii_units[-1] / 100.0)]["balanced_km"],
         row["min_gap_km"], row["prefecture_a"], row["prefecture_b"],
     ))
     return rows
 
 
 def write_csv(path: Path, rows: list[dict], radii_km: list[float]) -> None:
-    radii_units = sorted(set(round(r * 100) for r in radii_km))
+    radii_units = radii_to_units(radii_km)
     fields = ["prefecture_a", "prefecture_b", "min_gap_km", "perimeter_a_km", "perimeter_b_km",
               "vv_contacts", "ve_contacts", "ee_features", "coincident_boundary_a_km", "coincident_boundary_b_km"]
     for units in radii_units:
-        label = f"{units / 100.0:.3f}"
+        label = _radius_label(units / 100.0)
         fields.extend((f"a_near_km_{label}", f"b_near_km_{label}", f"balanced_near_km_{label}",
                        f"a_fraction_{label}", f"b_fraction_{label}"))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -447,7 +463,7 @@ def main() -> None:
     shapes = metric.load_shapes()
     layout = metric.read_csv(args.layout) if Path(args.layout).is_file() else metric.read_code(args.layout, shapes)
     side, width, height, _, _ = metric.judge(layout, shapes)
-    radii_units = sorted(set(round(r * 100) for r in args.radii))
+    radii_units = radii_to_units(args.radii)
     radii = [r / 100.0 for r in radii_units]
     print(f"VALID input: {side / 100:.2f} km ({width / 100:.2f} x {height / 100:.2f} km)")
     print("Measuring boundary arclength within each radius; no parallel-edge filter is used.")
@@ -464,7 +480,7 @@ def main() -> None:
     print(f"near pairs (minimum gap <= {max(radii):.3f} km): {len(rows)}")
     print(f"saved: {args.csv}")
     print(f"saved: {args.json}")
-    max_label = f"{max(radii):.3f}"
+    max_label = _radius_label(max(radii))
     print(f"\nTop pairs (ranked by balanced near-boundary length at r={max_label} km):")
     print(f"{'prefectures':<18} {'min gap':>9} {'A near':>9} {'B near':>9} {'balanced':>10} {'VV/VE/EE':>10}")
     for row in rows[:args.top]:
