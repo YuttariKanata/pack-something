@@ -1,28 +1,32 @@
 diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
 --- a/python/src/irregular.cpp
 +++ b/python/src/irregular.cpp
-@@
+@@ -7,4 +7,5 @@
  #include "packingsolver/irregular/instance_builder.hpp"
  #include "packingsolver/irregular/optimize.hpp"
  #include "packingsolver/irregular/solution_builder.hpp"
 +#include "../../src/irregular/local_search.hpp"
-@@
+
+@@ -747,12 +748,57 @@
      m.def("optimize",
              [](std::shared_ptr<Instance> instance, const OptimizeParameters& parameters) {
                  return run_optimize<Instance, irregular::Output>(
                          instance,
                          parameters,
-@@
+                         [](const Instance& instance, const OptimizeParameters& parameters) {
+                             return irregular::optimize(instance, parameters);
+                         });
+             },
              nb::arg("instance"),
              nb::arg("parameters") = default_optimize_parameters<OptimizeParameters>());
 +
 +    /*
 +     * Local search with an explicit warm-start solution.
 +     *
-+     * This deliberately exposes the lower-level API instead of calling
-+     * irregular::optimize(): optimize() invokes local_search() with a null
-+     * initial solution, and OpenDimensionXY may first replace a warm start
-+     * with its internally generated column packing.
++     * This exposes the lower-level API instead of calling irregular::optimize():
++     * optimize() invokes local_search() with a null initial solution, and the
++     * OpenDimensionXY sequential-feasibility path may first replace a warm
++     * start with its internally generated column packing.
 +     */
 +    using WarmStartHandle = OutputHandle<Instance, LocalSearchOutput>;
 +    nb::class_<WarmStartHandle> warm_start_output(m, "WarmStartOutput");
@@ -48,8 +52,8 @@ diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
 +            [](std::shared_ptr<Instance> instance,
 +                const Solution& initial_solution,
 +                double time_limit,
-+                std::uint64_t seed,
-+                int maximum_number_of_failed_separations)
++                std::mt19937_64::result_type seed,
++                Counter maximum_number_of_failed_separations)
 +            {
 +                LocalSearchParameters parameters;
 +                parameters.time_limit = time_limit;
@@ -72,5 +76,5 @@ diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
 +            nb::arg("seed") = 0,
 +            nb::arg("maximum_number_of_failed_separations") = 100,
 +            "Run direct-trigonometry local search from an explicit initial solution. "
-+            "The instance objective should be Feasibility when using a fixed-size bin.");
++            "Use a Feasibility instance with a fixed-size bin for a fixed target size.");
  }
