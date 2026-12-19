@@ -352,6 +352,7 @@ def main() -> None:
     parser.add_argument("--slide-probability", type=float, default=0.12)
     parser.add_argument("--log-every", type=int, default=500)
     parser.add_argument("--rebuild-forces-every", type=int, default=12)
+    parser.add_argument("--squeeze-every", type=int, default=1200)
     args = parser.parse_args()
 
     if args.seconds <= 0 or args.iterations <= 0 or args.log_every <= 0:
@@ -360,8 +361,8 @@ def main() -> None:
         parser.error("sample-km and temperature must be positive")
     if not 0.0 <= args.slide_probability <= 1.0:
         parser.error("slide-probability must be in [0, 1]")
-    if args.rebuild_forces_every <= 0:
-        parser.error("rebuild-forces-every must be positive")
+    if args.rebuild_forces_every <= 0 or args.squeeze_every <= 0:
+        parser.error("rebuild-forces-every and squeeze-every must be positive")
 
     shapes = metric.load_shapes()
     input_layout = metric.read_csv(str(args.input))
@@ -427,6 +428,44 @@ def main() -> None:
                     states, stage.influence_km, stage.target_gap_km
                 )
                 current_energy = compact.energy(pieces) + stage.pressure * field_cost
+
+            if stage_iteration % args.squeeze_every == 0:
+                _, width, height = compact.metrics(pieces)
+                axis = 0 if width >= height else 1
+                squeezed = compact.try_contract(pieces, axis, [], shapes)
+                if squeezed is not None:
+                    squeezed_metrics = compact.metrics(squeezed)
+                    if squeezed_metrics[0] < compact.metrics(pieces)[0]:
+                        pieces = squeezed
+                        states = make_field_pieces(pieces, sample_km)
+                        field_cost, forces, torques = analyze_field(
+                            states, stage.influence_km, stage.target_gap_km
+                        )
+                        current_energy = compact.energy(pieces) + stage.pressure * field_cost
+                        accepted += 1
+                        stage_accepted += 1
+                        key = (
+                            squeezed_metrics[0],
+                            abs(squeezed_metrics[1] - squeezed_metrics[2]),
+                            squeezed_metrics[1] * squeezed_metrics[2],
+                        )
+                        if key < best_key:
+                            best_key = key
+                            best_side = squeezed_metrics[0]
+                            best_stage = stage.name
+                            save_best(
+                                pieces, shapes, args.output_dir, args.seed,
+                                global_iteration, stage.name,
+                                stage.influence_km, stage.target_gap_km,
+                                sample_km, field_cost,
+                                time.monotonic() - started,
+                            )
+                            print(
+                                f"[{global_iteration:>7}] BEST squeeze "
+                                f"{best_side / 100:.2f} km "
+                                f"({squeezed_metrics[1] / 100:.2f} x "
+                                f"{squeezed_metrics[2] / 100:.2f})"
+                            )
 
             weights = [
                 1.0 + math.sqrt(math.hypot(fx, fy))
