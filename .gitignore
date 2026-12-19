@@ -10,4 +10,4 @@ wheels/
 .venv
 
 # Todofuken optimizer outputs
-/todofuken/results/vibration/
+# /todofuken/results/vibration/
