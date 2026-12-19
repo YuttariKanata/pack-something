@@ -78,3 +78,14 @@ diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
 +            "Run direct-trigonometry local search from an explicit initial solution. "
 +            "Use a Feasibility instance with a fixed-size bin for a fixed target size.");
  }
+
+diff --git a/python/CMakeLists.txt b/python/CMakeLists.txt
+--- a/python/CMakeLists.txt
++++ b/python/CMakeLists.txt
+@@ -25,6 +25,8 @@
+     src/boxstacks.cpp
+     src/onedimensional.cpp
+     src/irregular.cpp)
++target_include_directories(_packingsolver PRIVATE
++    ${PROJECT_SOURCE_DIR}/src)
+ target_compile_features(_packingsolver PRIVATE cxx_std_17)
