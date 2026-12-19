@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure curved boundary proximity and exact contact features.
+r"""Measure curved boundary proximity and exact contact features.
 
 Run from todofuken/:
     uv run python .\contact_network.py .\results\world-record\seed.csv
