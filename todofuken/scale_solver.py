@@ -349,10 +349,11 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20261223)
     parser.add_argument("--sample-km", type=float, default=2.0)
     parser.add_argument("--temperature", type=float, default=0.20)
-    parser.add_argument("--slide-probability", type=float, default=0.12)
+    parser.add_argument("--slide-probability", type=float, default=0.55)
     parser.add_argument("--log-every", type=int, default=500)
     parser.add_argument("--rebuild-forces-every", type=int, default=12)
-    parser.add_argument("--squeeze-every", type=int, default=1200)
+    parser.add_argument("--squeeze-every", type=int, default=120,
+                        help="attempt global contraction every N total iterations")
     args = parser.parse_args()
 
     if args.seconds <= 0 or args.iterations <= 0 or args.log_every <= 0:
@@ -384,6 +385,8 @@ def main() -> None:
     stage_seconds = args.seconds / len(STAGES)
     global_iteration = 0
     accepted = 0
+    squeeze_attempts = 0
+    squeeze_accepted = 0
     print(
         f"VALID input: {initial[0] / 100:.2f} km "
         f"({initial[1] / 100:.2f} x {initial[2] / 100:.2f} km)"
@@ -405,6 +408,8 @@ def main() -> None:
         current_energy = compact.energy(pieces) + stage.pressure * field_cost
         stage_iteration = 0
         stage_accepted = 0
+        stage_squeeze_attempts = 0
+        stage_squeeze_accepted = 0
 
         print(
             f"Stage {stage.name}: radius={stage.influence_km:g} km, "
@@ -429,7 +434,10 @@ def main() -> None:
                 )
                 current_energy = compact.energy(pieces) + stage.pressure * field_cost
 
-            if stage_iteration % args.squeeze_every == 0:
+            # Use the global counter: stage_iteration resets at every scale.
+            if global_iteration % args.squeeze_every == 0:
+                squeeze_attempts += 1
+                stage_squeeze_attempts += 1
                 _, width, height = compact.metrics(pieces)
                 axis = 0 if width >= height else 1
                 squeezed = compact.try_contract(pieces, axis, [], shapes)
@@ -444,6 +452,8 @@ def main() -> None:
                         current_energy = compact.energy(pieces) + stage.pressure * field_cost
                         accepted += 1
                         stage_accepted += 1
+                        squeeze_accepted += 1
+                        stage_squeeze_accepted += 1
                         key = (
                             squeezed_metrics[0],
                             abs(squeezed_metrics[1] - squeezed_metrics[2]),
@@ -543,14 +553,17 @@ def main() -> None:
 
         print(
             f"Stage done: {stage.name}, iterations={stage_iteration}, "
-            f"accepted={stage_accepted}, field={field_cost:.3f}"
+            f"accepted={stage_accepted}, "
+            f"squeezes={stage_squeeze_accepted}/{stage_squeeze_attempts}, "
+            f"field={field_cost:.3f}"
         )
 
     best_rows = metric.read_csv(str(args.output_dir / "best.csv"))
     final = metric.judge(best_rows, shapes)
     print(
         f"Finished: {time.monotonic() - started:.1f}s, "
-        f"iterations={global_iteration}, accepted={accepted}"
+        f"iterations={global_iteration}, accepted={accepted}, "
+        f"squeezes={squeeze_accepted}/{squeeze_attempts}"
     )
     print(
         f"Best: {final[0] / 100:.2f} km "
