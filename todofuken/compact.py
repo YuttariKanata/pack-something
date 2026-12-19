@@ -543,7 +543,7 @@ def main() -> None:
             da = round(rng.gauss(0.0, sigma_deg * 100.0))
             moved = move_group(pieces, indices, shapes, dx, dy, da)
 
-        if valid_replacement(pieces, moved):
+        if moved and valid_replacement(pieces, moved):
             candidate = replace(pieces, moved)
             candidate_energy = energy(candidate)
             delta = candidate_energy - current_energy
@@ -575,7 +575,8 @@ def main() -> None:
     final = metric.judge(best_rows, shapes)
     final_pairs = pair_candidates(make_pieces(best_rows, shapes), 500, args.angle_tolerance)
     actual_contacts = sum(p.gap <= args.contact_tolerance for p in final_pairs)
-    print(f"Finished: {elapsed:.1f}s, accepted={accepted}, compressed={compressed}, pair-approaches={approached}")
+    print(f"Finished: {elapsed:.1f}s, accepted={accepted}, compressed={compressed}, "
+          f"pair-approaches={approached}, slides={slid}, rotations={rotated}")
     print(f"Best: {final[0] / 100:.2f} km ({final[1] / 100:.2f} x {final[2] / 100:.2f})")
     print(f"Official recheck: VALID; near pairs={len(final_pairs)}, actual contact pairs={actual_contacts}")
     print(f"Output: {args.output_dir / 'best.csv'}")
