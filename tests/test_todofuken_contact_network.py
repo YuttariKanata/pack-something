@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TODOfUKEN = ROOT / "todofuken"
 sys.path.insert(0, str(TODOfUKEN))
 
-from contact_network import (Boundary, Edge, analyze_boundary_pair, capsule_intervals,
+from contact_network import (Boundary, Edge, analyze_boundary_pair, analyze_boundary_profile, capsule_intervals,
                               radii_to_units, _radius_label, _segment_contact, _near_components)
 
 
@@ -156,6 +156,34 @@ class CurvedBoundaryProximityTests(unittest.TestCase):
         self.assertAlmostEqual(components[0]["end_km"], 0.02)
         self.assertAlmostEqual(components[0]["length_km"], 0.04)
         self.assertAlmostEqual(components[1]["length_km"], 0.02)
+
+
+    def test_nearest_point_profile_and_distance_integral(self):
+        source_edge = Edge(0, 0, 0, 100, 0)
+        target_edge = Edge(0, 0, 10, 100, 10)
+        source = Boundary("A", [(0, 0), (100, 0)], [source_edge],
+                          (0, 0, 100, 0), 100.0)
+        target = Boundary("B", [(0, 10), (100, 10)], [target_edge],
+                          (0, 10, 100, 10), 100.0)
+        profile = analyze_boundary_profile(source, target, [{
+            "start_km": 0.0, "end_km": 1.0,
+            "length_km": 1.0, "wraps": False,
+        }], step_m=2.0)
+
+        self.assertAlmostEqual(profile["near_length_m"], 1000.0)
+        self.assertEqual(profile["component_count"], 1)
+        self.assertEqual(profile["sample_count"], 501)
+        self.assertAlmostEqual(profile["mean_distance_m"], 100.0)
+        self.assertAlmostEqual(profile["distance_integral_m2"], 100000.0)
+        self.assertAlmostEqual(profile["samples"][250]["target_s_km"], 0.5)
+        self.assertAlmostEqual(profile["samples"][250]["distance_m"], 100.0)
+
+    def test_profile_rejects_nonpositive_step(self):
+        edge = Edge(0, 0, 0, 100, 0)
+        boundary = Boundary("A", [(0, 0), (100, 0)], [edge],
+                            (0, 0, 100, 0), 100.0)
+        with self.assertRaises(ValueError):
+            analyze_boundary_profile(boundary, boundary, [], step_m=0.0)
 
 
 if __name__ == "__main__":
