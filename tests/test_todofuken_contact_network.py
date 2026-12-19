@@ -9,7 +9,7 @@ TODOfUKEN = ROOT / "todofuken"
 sys.path.insert(0, str(TODOfUKEN))
 
 from contact_network import (Boundary, Edge, analyze_boundary_pair, capsule_intervals,
-                              radii_to_units, _radius_label, _segment_contact)
+                              radii_to_units, _radius_label, _segment_contact, _near_components)
 
 
 class CurvedBoundaryProximityTests(unittest.TestCase):
@@ -118,6 +118,44 @@ class CurvedBoundaryProximityTests(unittest.TestCase):
     def test_disjoint_segments_have_no_exact_contact(self):
         result = _segment_contact(Edge(0, 0, 0, 100, 0), Edge(0, 0, 10, 100, 10))
         self.assertIsNone(result)
+
+
+    def test_adjacent_edges_merge_into_one_contiguous_run(self):
+        vertices = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        edges = [Edge(i, *vertices[i], *vertices[(i + 1) % len(vertices)])
+                 for i in range(len(vertices))]
+        components = _near_components(edges, {
+            0: [(0.5, 1.0)],
+            1: [(0.0, 0.5)],
+        })
+        self.assertEqual(len(components), 1)
+        self.assertAlmostEqual(components[0]["length_km"], 0.1)
+        self.assertFalse(components[0]["wraps"])
+
+    def test_disconnected_near_runs_are_counted_separately(self):
+        vertices = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        edges = [Edge(i, *vertices[i], *vertices[(i + 1) % len(vertices)])
+                 for i in range(len(vertices))]
+        components = _near_components(edges, {0: [(0.1, 0.2), (0.6, 0.9)]})
+        self.assertEqual(len(components), 2)
+        self.assertAlmostEqual(components[0]["length_km"], 0.03)
+        self.assertAlmostEqual(components[1]["length_km"], 0.01)
+
+    def test_first_and_last_runs_merge_across_closed_ring_seam(self):
+        vertices = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        edges = [Edge(i, *vertices[i], *vertices[(i + 1) % len(vertices)])
+                 for i in range(len(vertices))]
+        components = _near_components(edges, {
+            0: [(0.0, 0.2)],
+            1: [(0.2, 0.4)],
+            3: [(0.8, 1.0)],
+        })
+        self.assertEqual(len(components), 2)
+        self.assertTrue(components[0]["wraps"])
+        self.assertAlmostEqual(components[0]["start_km"], 0.38)
+        self.assertAlmostEqual(components[0]["end_km"], 0.02)
+        self.assertAlmostEqual(components[0]["length_km"], 0.04)
+        self.assertAlmostEqual(components[1]["length_km"], 0.02)
 
 
 if __name__ == "__main__":
