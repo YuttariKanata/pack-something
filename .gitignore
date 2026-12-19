@@ -9,5 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
+# Locally patched native dependency
+.deps/
+
 # Todofuken optimizer outputs
 # /todofuken/results/vibration/
