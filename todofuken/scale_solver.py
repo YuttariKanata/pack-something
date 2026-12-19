@@ -312,7 +312,7 @@ def save_best(
         "iteration": iteration,
         "stage": stage,
         "influence_radius_km": influence_km,
-        "target_clearance_km": target_gap_km,
+        "attraction_dead_zone_km": target_gap_km,
         "boundary_sample_step_km": sample_km,
         "near_field_penalty": round(field_cost, 6),
         "elapsed_seconds": round(elapsed, 3),
