@@ -13,4 +13,5 @@ wheels/
 .deps/
 
 # Todofuken optimizer outputs
+/todofuken/results/packingsolver/warm-start*/
 # /todofuken/results/vibration/
