@@ -90,7 +90,7 @@ uv run python -m unittest discover -s tests -p "test_todofuken_*.py"
 For selected pairs, export sampled nearest-point correspondences in both directions. For example, analyze the world-record layout at a 10 m proximity radius with a maximum 1 m sampling interval:
 
 ~~~powershell
-uv run python .\contact_network.py .\results\world-record\seed.csv --profile-pair 群馬県 奈良県 --profile-pair 石川県 滋賀県 --profile-radius-km 0.010 --profile-step-m 1 --profile-csv .\results\world-record\contact-profiles-10m.csv --profile-json .\results\world-record\contact-profiles-10m.json
+uv run python .\contact_network.py .\results\world-record\seed.csv --csv .\results\world-record\contact-network-10m.csv --json .\results\world-record\contact-network-10m.json --profile-pair 群馬県 奈良県 --profile-pair 石川県 滋賀県 --profile-radius-km 0.010 --profile-step-m 1 --profile-csv .\results\world-record\contact-profiles-10m.csv --profile-json .\results\world-record\contact-profiles-10m.json
 ~~~
 
 The profile CSV records each sampled source-boundary point, its nearest target-boundary projection, both perimeter arclength coordinates, edge indices and parameters, and the gap in metres. Profiles are computed in both directions because nearest-point correspondence need not be one-to-one. The JSON also reports the trapezoidal distance integral, ∫ d(s) ds, mean sampled gap, and per-run summaries. The integral has area units (m²), but is a boundary-gap proxy, not the exact area of the geometric void. Sampling spacing controls numerical integration accuracy; reduce --profile-step-m for a finer profile.
