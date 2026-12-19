@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import math
+import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+TODOfUKEN = ROOT / "todofuken"
+sys.path.insert(0, str(TODOfUKEN))
 
 import scale_solver
 
