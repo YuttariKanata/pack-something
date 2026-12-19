@@ -1,0 +1,11 @@
+{
+  "algorithm": "pair-triple rigid vibration with exact official collision checks",
+  "seed": 20261219,
+  "iteration": 0,
+  "elapsed_seconds": 0.0,
+  "accepted_moves": 0,
+  "score_km": 783.47,
+  "width_km": 774.63,
+  "height_km": 783.47,
+  "fill_percent": 59.024
+}

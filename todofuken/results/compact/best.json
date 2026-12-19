@@ -1,0 +1,11 @@
+{
+  "algorithm": "global coordinate contraction + individual vibration + at most two rigid contact pairs",
+  "seed": 20261220,
+  "iteration": 3996,
+  "accepted_moves": 2881,
+  "elapsed_seconds": 299.637,
+  "score_km": 763.63,
+  "width_km": 758.69,
+  "height_km": 763.63,
+  "fill_percent": 62.131
+}

@@ -1,0 +1,14 @@
+{
+  "algorithm": "smoothed-outline continuation with virtual shell and rigid-body vibration",
+  "seed": 20261223,
+  "iteration": 0,
+  "stage": "input",
+  "smoothing_passes": 0.0,
+  "virtual_thickness_km_per_piece": 0.0,
+  "soft_penalty": 0.0,
+  "elapsed_seconds": 0.0,
+  "score_km": 698.22,
+  "width_km": 698.22,
+  "height_km": 698.22,
+  "fill_percent": 74.317
+}

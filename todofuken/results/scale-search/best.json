@@ -1,0 +1,15 @@
+{
+  "algorithm": "sampled reciprocal near-field attraction with rigid collision checks",
+  "seed": 20261223,
+  "iteration": 0,
+  "stage": "input",
+  "influence_radius_km": 0.0,
+  "attraction_dead_zone_km": 0.0,
+  "boundary_sample_step_km": 2.0,
+  "near_field_penalty": 0.0,
+  "elapsed_seconds": 0.0,
+  "score_km": 698.22,
+  "width_km": 698.22,
+  "height_km": 698.22,
+  "fill_percent": 74.317
+}
