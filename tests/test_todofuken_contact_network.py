@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TODOfUKEN = ROOT / "todofuken"
+sys.path.insert(0, str(TODOfUKEN))
+
+from contact_network import Boundary, Edge, analyze_boundary_pair, capsule_intervals, _segment_contact
+
+
+class CurvedBoundaryProximityTests(unittest.TestCase):
+    def test_curved_polyline_is_measured_without_parallel_angle_gate(self):
+        source = Edge(0, 0, 0, 1000, 0)
+        target_1 = Edge(0, 0, 50, 500, 50)
+        target_2 = Edge(1, 500, 50, 1000, 250)
+        intervals = capsule_intervals(source, target_1, 60.0)
+        intervals += capsule_intervals(source, target_2, 60.0)
+        intervals.sort()
+        merged = []
+        for lo, hi in intervals:
+            if not merged or lo > merged[-1][1] + 1e-10:
+                merged.append([lo, hi])
+            else:
+                merged[-1][1] = max(merged[-1][1], hi)
+        near_units = source.length * sum(hi - lo for lo, hi in merged)
+        self.assertGreater(near_units / 100.0, 5.0)
+        self.assertLessEqual(near_units / 100.0, 10.0)
+
+    def test_adjacent_target_segments_do_not_double_count_source_length(self):
+        source = Edge(0, 0, 0, 1000, 0)
+        left = Edge(0, 0, 50, 500, 50)
+        right = Edge(1, 500, 50, 1000, 50)
+        intervals = capsule_intervals(source, left, 60.0) + capsule_intervals(source, right, 60.0)
+        intervals.sort()
+        merged = []
+        for lo, hi in intervals:
+            if not merged or lo > merged[-1][1] + 1e-10:
+                merged.append([lo, hi])
+            else:
+                merged[-1][1] = max(merged[-1][1], hi)
+        length_km = source.length * sum(hi - lo for lo, hi in merged) / 100.0
+        self.assertAlmostEqual(length_km, 10.0, places=8)
+
+    def test_endpoint_cap_is_included(self):
+        source = Edge(0, 0, 0, 1000, 0)
+        target = Edge(0, 500, 100, 500, 200)
+        intervals = capsule_intervals(source, target, 110.0)
+        self.assertEqual(len(intervals), 1)
+        length_km = source.length * (intervals[0][1] - intervals[0][0]) / 100.0
+        self.assertGreater(length_km, 0.8)
+        self.assertLess(length_km, 1.0)
+
+    def test_exact_contact_classification_vv_ve_ee(self):
+        vv = _segment_contact(Edge(0, 0, 0, 100, 0), Edge(0, 100, 0, 100, 100))
+        ve = _segment_contact(Edge(0, 0, 0, 50, 50), Edge(0, 50, 0, 50, 100))
+        ee = _segment_contact(Edge(0, 0, 0, 100, 0), Edge(0, 20, 0, 80, 0))
+        self.assertEqual(vv["kind"], "VV")
+        self.assertEqual(ve["kind"], "VE")
+        self.assertEqual(ee["kind"], "EE")
+        self.assertAlmostEqual(ee["overlap_units"], 60.0)
+
+    def test_boundary_pair_counts_bent_near_boundary_on_both_sides(self):
+        a_vertices = [(0, 0), (1000, 0), (1000, -100), (0, -100)]
+        b_vertices = [(0, 50), (500, 50), (1000, 250), (1000, 500), (0, 500)]
+
+        def boundary(name, vertices):
+            edges = [Edge(i, *vertices[i], *vertices[(i + 1) % len(vertices)])
+                     for i in range(len(vertices))]
+            xs = [p[0] for p in vertices]
+            ys = [p[1] for p in vertices]
+            return Boundary(name, vertices, edges,
+                            (min(xs), min(ys), max(xs), max(ys)),
+                            sum(edge.length for edge in edges))
+
+        result = analyze_boundary_pair(boundary("A", a_vertices),
+                                       boundary("B", b_vertices), [0, 60])
+        self.assertIsNotNone(result)
+        near = result["near_lengths"]["0.600"]
+        self.assertGreater(near["a_km"], 5.0)
+        self.assertGreater(near["b_km"], 5.0)
+        self.assertGreater(near["balanced_km"], 5.0)
+
+    def test_collinear_overlap_is_edge_edge_even_with_shared_endpoint(self):
+        contact = _segment_contact(Edge(0, 0, 0, 100, 0),
+                                   Edge(0, 0, 0, 60, 0))
+        self.assertEqual(contact["kind"], "EE")
+        self.assertAlmostEqual(contact["overlap_units"], 60.0)
+
+    def test_shared_edge_reports_positive_coincident_boundary_length(self):
+        def boundary(name, vertices):
+            edges = [Edge(i, *vertices[i], *vertices[(i + 1) % len(vertices)])
+                     for i in range(len(vertices))]
+            xs = [p[0] for p in vertices]
+            ys = [p[1] for p in vertices]
+            return Boundary(name, vertices, edges,
+                            (min(xs), min(ys), max(xs), max(ys)),
+                            sum(edge.length for edge in edges))
+
+        a = boundary("A", [(0, 0), (100, 0), (100, 100), (0, 100)])
+        b = boundary("B", [(0, 0), (100, 0), (100, -100), (0, -100)])
+        result = analyze_boundary_pair(a, b, [0, 3])
+        self.assertEqual(result["ee_features"], 1)
+        self.assertAlmostEqual(result["coincident_boundary_a_km"], 1.0)
+        self.assertAlmostEqual(result["coincident_boundary_b_km"], 1.0)
+
+    def test_disjoint_segments_have_no_exact_contact(self):
+        result = _segment_contact(Edge(0, 0, 0, 100, 0), Edge(0, 0, 10, 100, 10))
+        self.assertIsNone(result)
+
+
+if __name__ == "__main__":
+    unittest.main()

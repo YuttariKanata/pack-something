@@ -61,3 +61,26 @@ uv run python -m unittest discover -s tests -p "test_todofuken_*.py"
 - `vibrate.py`: first pair/triple rigid-vibration prototype; retained for comparison.
 - `compact.py`: compaction-first prototype, with at most two true contact pairs and collision-limited sliding.
 - `softpack.py`: smoothed-outline continuation with virtual thickness and force/torque-biased vibration.
+
+
+## Curved boundary contact network
+
+Analyze a placement with the full boundary geometry, rather than using the parallel-edge heuristic in scripts/analyze_contacts.py:
+
+~~~powershell
+uv run python .\contact_network.py .\results\world-record\seed.csv --csv .\results\world-record\contact-network.csv --json .\results\world-record\contact-network.json --top 64
+~~~
+
+The default radii are 0, 0.01, 0.03, 0.05, 0.10 and 0.25 km. For every prefecture pair, the analyzer computes the minimum segment-to-segment boundary distance and, in both directions, the boundary arclength lying within each radius of the other complete polyline. It analytically intersects each source segment with the radius-capsule of target segments, then unions the resulting parameter intervals on each source segment. This handles bent boundaries and avoids counting the same source-boundary portion more than once when it is near adjacent target segments. No parallel-angle test is used.
+
+CSV fields a_near_km_R and b_near_km_R are the two directed near-boundary lengths at radius R; balanced_near_km_R is their minimum, a conservative measure of reciprocal proximity. a_fraction_R and b_fraction_R normalize those lengths by the corresponding full perimeter. The exact zero-radius lengths are reported as coincident_boundary_a_km and coincident_boundary_b_km.
+
+Exact contact features are classified as VV (vertex-vertex), VE (vertex-edge), and EE (edge-edge, including shared collinear segments). The JSON output also includes the contact coordinates / edge indices and a closest-point witness for each pair. Point contacts have zero coincident boundary length, as expected.
+
+The old scripts/analyze_contacts.py remains useful for its narrow parallel-edge diagnostic, but its weighted_parallel_contact_km is not a measure of total curved proximity and should not be used to rank contact quality by itself.
+
+Run tests from the repository root:
+
+~~~powershell
+uv run python -m unittest discover -s tests -p "test_todofuken_*.py"
+~~~
