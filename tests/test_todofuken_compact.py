@@ -38,6 +38,16 @@ class CompactTests(unittest.TestCase):
         self.assertEqual(selected, [(0, 1), (2, 3)])
         self.assertEqual(len({i for pair in selected for i in pair}), 4)
 
+    def test_greedy_seed_does_not_falsely_create_locked_groups(self):
+        candidates = compact.pair_candidates(
+            self.pieces, max_gap=500, angle_tolerance=18.0
+        )
+        selected = compact.choose_disjoint_pairs(
+            candidates, maximum=2, contact_only=True,
+            contact_tolerance=0.03, min_parallel=0.25,
+        )
+        self.assertEqual(selected, [])
+
     def test_zero_locked_pairs_is_empty(self):
         candidates = [compact.Pair(0, 1, 0.0, 1.0, 1.0)]
         self.assertEqual(
