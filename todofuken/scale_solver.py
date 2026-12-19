@@ -19,6 +19,7 @@ from pathlib import Path
 
 import compact
 import metric
+import vibrate
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,6 +233,188 @@ def affected_field_cost(
     return total
 
 
+def affected_group_field_cost(
+    indices: tuple[int, ...], states: list[FieldPiece],
+    replacements: dict[int, FieldPiece],
+    influence_km: float, target_gap_km: float,
+) -> float:
+    """Recompute all pair penalties touching a moved group."""
+    moved = set(indices)
+    total = 0.0
+    for i in indices:
+        for j, old_state in enumerate(states):
+            if j in moved and j <= i:
+                continue
+            a = replacements[i]
+            b = replacements[j] if j in moved else old_state
+            total += pair_interaction(
+                a, b, influence_km, target_gap_km, False
+            )[0]
+    return total
+
+
+def group_wrench(
+    indices: tuple[int, ...], pieces: list[compact.Piece],
+    states: list[FieldPiece], forces: list[tuple[float, float]],
+    torques: list[float],
+) -> tuple[float, float, float, tuple[float, float], float]:
+    """Combine piece forces/torques about the pivot used by move_group."""
+    centers = [
+        ((pieces[i].bbox[0] + pieces[i].bbox[2]) * 0.005,
+         (pieces[i].bbox[1] + pieces[i].bbox[3]) * 0.005)
+        for i in indices
+    ]
+    cx = sum(p[0] for p in centers) / len(centers)
+    cy = sum(p[1] for p in centers) / len(centers)
+    fx = sum(forces[i][0] for i in indices)
+    fy = sum(forces[i][1] for i in indices)
+    torque = sum(
+        torques[i]
+        + (states[i].center[0] - cx) * forces[i][1]
+        - (states[i].center[1] - cy) * forces[i][0]
+        for i in indices
+    )
+    radius = max(
+        math.hypot(px - cx, py - cy)
+        + 0.5 * math.hypot(
+            pieces[i].bbox[2] - pieces[i].bbox[0],
+            pieces[i].bbox[3] - pieces[i].bbox[1],
+        ) / 100.0
+        for i, (px, py) in zip(indices, centers)
+    )
+    return fx, fy, torque, (cx, cy), radius
+
+
+def slide_group(
+    pieces: list[compact.Piece], indices: tuple[int, ...],
+    direction: tuple[float, float], shapes: dict,
+    max_distance: int, step: int = 100,
+) -> dict[int, compact.Piece]:
+    """Translate a rigid group to the last collision-free point on a ray."""
+    vx, vy = direction
+    norm = math.hypot(vx, vy)
+    if norm <= 1e-12 or max_distance <= 0 or step <= 0:
+        return {}
+    vx, vy = vx / norm, vy / norm
+    low, high = 0, None
+    best: dict[int, compact.Piece] = {}
+    distance = min(step, max_distance)
+    while True:
+        moved = compact.move_group(
+            pieces, indices, shapes, round(vx * distance),
+            round(vy * distance), 0,
+        )
+        if compact.valid_replacement(pieces, moved):
+            low, best = distance, moved
+            if distance >= max_distance:
+                return best
+            distance = min(max_distance, distance + step)
+        else:
+            high = distance
+            break
+    if low == 0:
+        for distance in range(1, min(step, max_distance) + 1):
+            moved = compact.move_group(
+                pieces, indices, shapes, round(vx * distance),
+                round(vy * distance), 0,
+            )
+            if not compact.valid_replacement(pieces, moved):
+                high = distance
+                break
+            low, best = distance, moved
+    if high is None or not best:
+        return best
+    while high - low > 1:
+        middle = (low + high) // 2
+        moved = compact.move_group(
+            pieces, indices, shapes, round(vx * middle),
+            round(vy * middle), 0,
+        )
+        if compact.valid_replacement(pieces, moved):
+            low, best = middle, moved
+        else:
+            high = middle
+    return best
+
+
+def make_group_proposal(
+    pieces: list[compact.Piece], states: list[FieldPiece],
+    forces: list[tuple[float, float]], torques: list[float],
+    indices: tuple[int, ...], shapes: dict, rng: random.Random,
+    progress: float, slide_probability: float,
+) -> dict[int, compact.Piece]:
+    fx, fy, torque, (cx, cy), radius = group_wrench(
+        indices, pieces, states, forces, torques
+    )
+    force_norm = math.hypot(fx, fy)
+    if force_norm > 1e-12:
+        fx, fy = fx / force_norm, fy / force_norm
+    else:
+        fx = fy = 0.0
+
+    x0, y0, x1, y1 = compact.bounds(pieces)
+    ix, iy = (x0 + x1) * 0.005 - cx, (y0 + y1) * 0.005 - cy
+    inward_norm = math.hypot(ix, iy)
+    if inward_norm > 1e-12:
+        ix, iy = ix / inward_norm, iy / inward_norm
+    else:
+        ix = iy = 0.0
+
+    noise = 0.22 * (1.0 - 0.70 * progress) + 0.035
+    vx = fx + 0.18 * ix + rng.gauss(0.0, noise)
+    vy = fy + 0.18 * iy + rng.gauss(0.0, noise)
+    norm = math.hypot(vx, vy)
+    if norm <= 1e-12:
+        angle = rng.random() * math.tau
+        vx, vy, norm = math.cos(angle), math.sin(angle), 1.0
+
+    if rng.random() < slide_probability:
+        max_distance = round((1.0 + 4.0 * (1.0 - progress)) * 100)
+        return slide_group(
+            pieces, indices, (vx, vy), shapes, max_distance, step=100
+        )
+
+    if rng.random() < 0.22:
+        torque_signal = torque / max(1.0, force_norm * radius)
+        torque_signal = max(-1.0, min(1.0, torque_signal))
+        da = round(100.0 * (
+            0.65 * torque_signal
+            + rng.gauss(0.0, 0.45 * (1.0 - 0.65 * progress))
+        ))
+        return compact.move_group(
+            pieces, indices, shapes, 0, 0, da or rng.choice((-1, 1))
+        )
+
+    distance_km = min(
+        2.0,
+        max(0.02, abs(rng.gauss(
+            0.12 + 0.35 * min(1.0, force_norm / 20.0), 0.18
+        ))),
+    )
+    dx = round(vx / norm * distance_km * 100.0)
+    dy = round(vy / norm * distance_km * 100.0)
+    return compact.move_group(pieces, indices, shapes, dx, dy, 0)
+
+
+def try_contract_with_stats(
+    pieces: list[compact.Piece], axis: int, shapes: dict,
+) -> tuple[list[compact.Piece] | None, tuple[int, int]]:
+    """Try compact.try_contract's factors and count geometric rejections."""
+    before = compact.metrics(pieces)
+    axis_reductions = collision_free = 0
+    for step in (0.0012, 0.0008, 0.0004, 0.0002, 0.0001, 0.00005):
+        candidate = compact.contract_layout(pieces, axis, [], shapes, step)
+        after = compact.metrics(candidate)
+        if after[1 + axis] >= before[1 + axis]:
+            continue
+        axis_reductions += 1
+        if compact.valid_all(candidate):
+            collision_free += 1
+            if after[0] < before[0]:
+                return candidate, (axis_reductions, collision_free)
+    return None, (axis_reductions, collision_free)
+
+
 def inward_direction(
     pieces: list[compact.Piece], index: int,
 ) -> tuple[float, float]:
@@ -303,6 +486,15 @@ def make_proposal(
     }
 
 
+def discover_groups(pieces: list[compact.Piece], args) -> list[vibrate.Group]:
+    """Find small, approximately parallel near-contact pairs and triples."""
+    return vibrate.discover_groups(
+        pieces, round(args.group_max_gap * 100.0),
+        args.group_min_parallel, args.group_angle_tolerance,
+        args.max_groups,
+    )
+
+
 def save_best(
     pieces: list[compact.Piece], shapes: dict, output: Path, seed: int,
     iteration: int, stage: str, influence_km: float, target_gap_km: float,
@@ -359,6 +551,12 @@ def main() -> None:
     parser.add_argument("--rebuild-forces-every", type=int, default=12)
     parser.add_argument("--squeeze-every", type=int, default=120,
                         help="attempt global contraction every N total iterations")
+    parser.add_argument("--rebuild-groups-every", type=int, default=96)
+    parser.add_argument("--group-max-gap", type=float, default=5.0)
+    parser.add_argument("--group-min-parallel", type=float, default=0.15)
+    parser.add_argument("--group-angle-tolerance", type=float, default=18.0)
+    parser.add_argument("--max-groups", type=int, default=32)
+    parser.add_argument("--group-probability", type=float, default=0.68)
     args = parser.parse_args()
 
     if args.seconds <= 0 or args.iterations <= 0 or args.log_every <= 0:
@@ -367,8 +565,14 @@ def main() -> None:
         parser.error("sample-km and temperature must be positive")
     if not 0.0 <= args.slide_probability <= 1.0:
         parser.error("slide-probability must be in [0, 1]")
-    if args.rebuild_forces_every <= 0 or args.squeeze_every <= 0:
-        parser.error("rebuild-forces-every and squeeze-every must be positive")
+    if args.rebuild_forces_every <= 0 or args.squeeze_every <= 0 or args.rebuild_groups_every <= 0:
+        parser.error("rebuild-forces-every, rebuild-groups-every and squeeze-every must be positive")
+    if args.group_max_gap <= 0 or args.max_groups <= 0:
+        parser.error("group-max-gap and max-groups must be positive")
+    if args.group_min_parallel < 0 or not 0.0 <= args.group_probability <= 1.0:
+        parser.error("invalid group thresholds/probability")
+    if not 0.0 < args.group_angle_tolerance < 90.0:
+        parser.error("group-angle-tolerance must be between 0 and 90")
 
     shapes = metric.load_shapes()
     input_layout = metric.read_csv(str(args.input))
@@ -390,7 +594,11 @@ def main() -> None:
     stage_seconds = args.seconds / len(STAGES)
     global_iteration = 0
     accepted = 0
+    groups: list[vibrate.Group] = []
+    group_proposed = group_valid = group_accepted = 0
+    single_proposed = single_valid = single_accepted = 0
     squeeze_attempts = 0
+    squeeze_axis_reductions = squeeze_collision_free = 0
     squeeze_accepted = 0
     print(
         f"VALID input: {initial[0] / 100:.2f} km "
@@ -398,7 +606,7 @@ def main() -> None:
     )
     print(
         f"near-field stages={len(STAGES)}, sample step={args.sample_km:.2f} km; "
-        f"output={args.output_dir}"
+        f"output={args.output_dir}; group probability={args.group_probability:.2f}"
     )
 
     for stage in STAGES:
@@ -413,6 +621,7 @@ def main() -> None:
         current_energy = compact.energy(pieces) + stage.pressure * field_cost
         stage_iteration = 0
         stage_accepted = 0
+        stage_group_proposed = stage_group_accepted = 0
         stage_squeeze_attempts = 0
         stage_squeeze_accepted = 0
 
@@ -439,75 +648,105 @@ def main() -> None:
                 )
                 current_energy = compact.energy(pieces) + stage.pressure * field_cost
 
+            if global_iteration == 1 or global_iteration % args.rebuild_groups_every == 0:
+                groups = discover_groups(pieces, args)
+
             # Use the global counter: stage_iteration resets at every scale.
             if squeeze_due(global_iteration, args.squeeze_every):
                 squeeze_attempts += 1
                 stage_squeeze_attempts += 1
                 _, width, height = compact.metrics(pieces)
                 axis = 0 if width >= height else 1
-                squeezed = compact.try_contract(pieces, axis, [], shapes)
+                squeezed, squeeze_stats = try_contract_with_stats(
+                    pieces, axis, shapes
+                )
+                squeeze_axis_reductions += squeeze_stats[0]
+                squeeze_collision_free += squeeze_stats[1]
                 if squeezed is not None:
                     squeezed_metrics = compact.metrics(squeezed)
-                    if squeezed_metrics[0] < compact.metrics(pieces)[0]:
-                        pieces = squeezed
-                        states = make_field_pieces(pieces, sample_km)
-                        field_cost, forces, torques = analyze_field(
-                            states, stage.influence_km, stage.target_gap_km
+                    pieces = squeezed
+                    states = make_field_pieces(pieces, sample_km)
+                    field_cost, forces, torques = analyze_field(
+                        states, stage.influence_km, stage.target_gap_km
+                    )
+                    current_energy = compact.energy(pieces) + stage.pressure * field_cost
+                    accepted += 1
+                    stage_accepted += 1
+                    squeeze_accepted += 1
+                    stage_squeeze_accepted += 1
+                    key = (
+                        squeezed_metrics[0],
+                        abs(squeezed_metrics[1] - squeezed_metrics[2]),
+                        squeezed_metrics[1] * squeezed_metrics[2],
+                    )
+                    if key < best_key:
+                        best_key = key
+                        best_side = squeezed_metrics[0]
+                        best_stage = stage.name
+                        save_best(
+                            pieces, shapes, args.output_dir, args.seed,
+                            global_iteration, stage.name,
+                            stage.influence_km, stage.target_gap_km,
+                            sample_km, field_cost,
+                            time.monotonic() - started,
                         )
-                        current_energy = compact.energy(pieces) + stage.pressure * field_cost
-                        accepted += 1
-                        stage_accepted += 1
-                        squeeze_accepted += 1
-                        stage_squeeze_accepted += 1
-                        key = (
-                            squeezed_metrics[0],
-                            abs(squeezed_metrics[1] - squeezed_metrics[2]),
-                            squeezed_metrics[1] * squeezed_metrics[2],
+                        print(
+                            f"[{global_iteration:>7}] BEST squeeze "
+                            f"{best_side / 100:.2f} km "
+                            f"({squeezed_metrics[1] / 100:.2f} x "
+                            f"{squeezed_metrics[2] / 100:.2f})"
                         )
-                        if key < best_key:
-                            best_key = key
-                            best_side = squeezed_metrics[0]
-                            best_stage = stage.name
-                            save_best(
-                                pieces, shapes, args.output_dir, args.seed,
-                                global_iteration, stage.name,
-                                stage.influence_km, stage.target_gap_km,
-                                sample_km, field_cost,
-                                time.monotonic() - started,
-                            )
-                            print(
-                                f"[{global_iteration:>7}] BEST squeeze "
-                                f"{best_side / 100:.2f} km "
-                                f"({squeezed_metrics[1] / 100:.2f} x "
-                                f"{squeezed_metrics[2] / 100:.2f})"
-                            )
 
             weights = [
                 1.0 + math.sqrt(math.hypot(fx, fy))
                 for fx, fy in forces
             ]
-            index = rng.choices(range(len(pieces)), weights=weights, k=1)[0]
-            moved = make_proposal(
-                pieces, forces, torques, index, shapes, rng,
-                stage_progress, args.slide_probability,
-            )
+            use_group = bool(groups) and rng.random() < args.group_probability
+            if use_group:
+                group_weights = [
+                    max(0.01, group.quality)
+                    * (1.0 if len(group.indices) == 2 else 0.75)
+                    for group in groups
+                ]
+                indices = tuple(sorted(rng.choices(
+                    groups, weights=group_weights, k=1
+                )[0].indices))
+                moved = make_group_proposal(
+                    pieces, states, forces, torques, indices, shapes, rng,
+                    stage_progress, args.slide_probability,
+                )
+                group_proposed += 1
+                stage_group_proposed += 1
+            else:
+                index = rng.choices(range(len(pieces)), weights=weights, k=1)[0]
+                indices = (index,)
+                moved = make_proposal(
+                    pieces, forces, torques, index, shapes, rng,
+                    stage_progress, args.slide_probability,
+                )
+                single_proposed += 1
 
             if moved and compact.valid_replacement(pieces, moved):
                 candidate_pieces = compact.replace(pieces, moved)
-                candidate_state = make_field_piece(
-                    candidate_pieces[index], sample_km * 100.0
-                )
-                old_affected = affected_field_cost(
-                    index, states[index], states,
+                candidate_states = {
+                    i: make_field_piece(candidate_pieces[i], sample_km * 100.0)
+                    for i in indices
+                }
+                old_affected = affected_group_field_cost(
+                    indices, states, {i: states[i] for i in indices},
                     stage.influence_km, stage.target_gap_km,
                 )
-                new_affected = affected_field_cost(
-                    index, candidate_state, states,
+                new_affected = affected_group_field_cost(
+                    indices, states, candidate_states,
                     stage.influence_km, stage.target_gap_km,
                 )
                 candidate_field_cost = max(
                     0.0, field_cost - old_affected + new_affected
                 )
+                if len(indices) > 1:
+                    group_valid += 1
+                else:
+                    single_valid += 1
                 candidate_energy = (
                     compact.energy(candidate_pieces)
                     + stage.pressure * candidate_field_cost
@@ -522,8 +761,14 @@ def main() -> None:
                 )
                 if delta <= 0.0 or rng.random() < math.exp(-delta / temperature):
                     pieces = candidate_pieces
-                    states[index] = candidate_state
+                    for i, candidate_state in candidate_states.items():
+                        states[i] = candidate_state
                     field_cost = candidate_field_cost
+                    if len(indices) > 1:
+                        group_accepted += 1
+                        stage_group_accepted += 1
+                    else:
+                        single_accepted += 1
                     current_energy = candidate_energy
                     accepted += 1
                     stage_accepted += 1
@@ -559,6 +804,7 @@ def main() -> None:
         print(
             f"Stage done: {stage.name}, iterations={stage_iteration}, "
             f"accepted={stage_accepted}, "
+            f"group={stage_group_accepted}/{stage_group_proposed}, "
             f"squeezes={stage_squeeze_accepted}/{stage_squeeze_attempts}, "
             f"field={field_cost:.3f}"
         )
@@ -568,7 +814,11 @@ def main() -> None:
     print(
         f"Finished: {time.monotonic() - started:.1f}s, "
         f"iterations={global_iteration}, accepted={accepted}, "
-        f"squeezes={squeeze_accepted}/{squeeze_attempts}"
+        f"group={group_accepted}/{group_proposed} "
+        f"(valid={group_valid}; single={single_accepted}/{single_proposed}, valid={single_valid}), "
+        f"squeezes={squeeze_accepted}/{squeeze_attempts}, "
+        f"axis-reductions={squeeze_axis_reductions}, "
+        f"collision-free={squeeze_collision_free}"
     )
     print(
         f"Best: {final[0] / 100:.2f} km "
