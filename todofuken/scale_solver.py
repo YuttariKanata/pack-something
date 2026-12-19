@@ -177,15 +177,15 @@ def pair_interaction(
                 force_a_y += fy
                 force_b_x -= fx
                 force_b_y -= fy
-                torque_a += (sample.x - a.center[0]) * fy - (sample.y - a.center[1]) * fx
-                torque_b += (qx - b.center[0]) * (-fy) - (qy - b.center[1]) * (-fx)
+                torque_a += (sample.y - a.center[1]) * fx - (sample.x - a.center[0]) * fy
+                torque_b += (qx - b.center[0]) * fy - (qy - b.center[1]) * fx
             else:
                 force_b_x += fx
                 force_b_y += fy
                 force_a_x -= fx
                 force_a_y -= fy
-                torque_b += (sample.x - b.center[0]) * fy - (sample.y - b.center[1]) * fx
-                torque_a += (qx - a.center[0]) * (-fy) - (qy - a.center[1]) * (-fx)
+                torque_b += (sample.y - b.center[1]) * fx - (sample.x - b.center[0]) * fy
+                torque_a += (qx - a.center[0]) * fy - (qy - a.center[1]) * fx
 
     integrate(a, b, True)
     integrate(b, a, False)
@@ -270,8 +270,8 @@ def group_wrench(
     fy = sum(forces[i][1] for i in indices)
     torque = sum(
         torques[i]
-        + (states[i].center[0] - cx) * forces[i][1]
-        - (states[i].center[1] - cy) * forces[i][0]
+        + (states[i].center[1] - cy) * forces[i][0]
+        - (states[i].center[0] - cx) * forces[i][1]
         for i in indices
     )
     radius = max(
