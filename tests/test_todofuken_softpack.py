@@ -44,6 +44,18 @@ class SoftpackTests(unittest.TestCase):
         self.assertGreater(thick_penalty, 0.0)
         self.assertEqual(thin_penalty, 0.0)
 
+    def test_soft_contact_force_pushes_two_pieces_apart(self):
+        from shapely.geometry import box
+
+        states = [
+            softpack.SoftPiece(box(0.0, 0.0, 1.0, 1.0), (0.0, 0.0, 1.0, 1.0)),
+            softpack.SoftPiece(box(1.5, 0.0, 2.5, 1.0), (1.5, 0.0, 2.5, 1.0)),
+        ]
+        penalty, forces, _ = softpack.analyze_soft(states, target_gap=1.0)
+        self.assertGreater(penalty, 0.0)
+        self.assertLess(forces[0][0], 0.0)
+        self.assertGreater(forces[1][0], 0.0)
+
     def test_continuation_schedule_reduces_smoothing_and_thickness(self):
         for previous, following in zip(softpack.STAGES, softpack.STAGES[1:]):
             self.assertGreaterEqual(previous.smoothing_km, following.smoothing_km)
