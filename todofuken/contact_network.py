@@ -13,6 +13,7 @@ are summed, preventing double counting at target-vertex joins.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
 import csv
 import json
 import math
@@ -473,6 +474,211 @@ def analyze_boundary_pair(
     return result
 
 
+
+def _boundary_arclength_data(boundary: Boundary) -> tuple[list[float], float]:
+    """Return cumulative edge offsets and perimeter in coordinate units."""
+    cumulative = [0.0]
+    for edge in boundary.edges:
+        cumulative.append(cumulative[-1] + edge.length)
+    return cumulative, cumulative[-1]
+
+
+def _point_at_arclength(
+    boundary: Boundary, cumulative: list[float], position: float,
+) -> tuple[float, float, Edge, float]:
+    """Return point, source edge, and edge parameter at cyclic arclength position."""
+    perimeter = cumulative[-1]
+    if perimeter <= 0 or not boundary.edges:
+        raise ValueError("boundary must have positive perimeter and at least one edge")
+    position %= perimeter
+    edge_pos = min(len(boundary.edges) - 1, max(0, bisect_right(cumulative, position) - 1))
+    edge = boundary.edges[edge_pos]
+    local = min(edge.length, max(0.0, position - cumulative[edge_pos]))
+    t = local / edge.length
+    return edge.ax + t * edge.dx, edge.ay + t * edge.dy, edge, t
+
+
+def _nearest_boundary_point(
+    px: float, py: float, boundary: Boundary,
+    cumulative: list[float],
+) -> tuple[float, float, float, Edge, float, float]:
+    """Return squared distance, projection, target edge, edge t, and target arclength."""
+    best_d2 = math.inf
+    best: tuple[float, float, float, Edge, float, float] | None = None
+    for edge_pos, edge in enumerate(boundary.edges):
+        t = ((px - edge.ax) * edge.dx + (py - edge.ay) * edge.dy) / edge.length2
+        t = min(1.0, max(0.0, t))
+        qx = edge.ax + t * edge.dx
+        qy = edge.ay + t * edge.dy
+        d2 = (px - qx) ** 2 + (py - qy) ** 2
+        if d2 < best_d2:
+            target_s = (cumulative[edge_pos] + t * edge.length) % cumulative[-1]
+            best_d2 = d2
+            best = (d2, qx, qy, edge, t, target_s)
+    if best is None:
+        raise ValueError("target boundary has no edges")
+    return best
+
+
+def analyze_boundary_profile(
+    source: Boundary,
+    target: Boundary,
+    components: list[dict],
+    step_m: float,
+) -> dict:
+    """Sample nearest-boundary correspondences over each source near-run."""
+    if not math.isfinite(step_m) or step_m <= 0:
+        raise ValueError("profile step must be a finite positive number")
+
+    source_cumulative, source_perimeter = _boundary_arclength_data(source)
+    target_cumulative, target_perimeter = _boundary_arclength_data(target)
+    if source_perimeter <= 0 or target_perimeter <= 0:
+        raise ValueError("source and target boundaries must have positive perimeter")
+
+    samples: list[dict] = []
+    component_summaries: list[dict] = []
+    total_integral_m2 = 0.0
+    total_length_m = 0.0
+    all_distances: list[float] = []
+    step_units = step_m / 10.0  # One coordinate unit is 10 metres.
+
+    for run_index, component in enumerate(components, start=1):
+        start_units = float(component["start_km"]) * 100.0
+        span_units = float(component["length_km"]) * 100.0
+        if span_units <= 0:
+            continue
+        count = max(1, math.ceil(span_units / step_units))
+        run_samples: list[dict] = []
+
+        for sample_index in range(count + 1):
+            progress_units = span_units * sample_index / count
+            source_position = (start_units + progress_units) % source_perimeter
+            px, py, source_edge, source_t = _point_at_arclength(
+                source, source_cumulative, source_position
+            )
+            d2, qx, qy, target_edge, target_t, target_position = _nearest_boundary_point(
+                px, py, target, target_cumulative
+            )
+            distance_m = math.sqrt(max(0.0, d2)) * 10.0
+            run_samples.append({
+                "run": run_index,
+                "sample": sample_index,
+                "progress_m": progress_units * 10.0,
+                "source_s_km": source_position / 100.0,
+                "source_edge": source_edge.index,
+                "source_t": source_t,
+                "source_x_km": px / 100.0,
+                "source_y_km": py / 100.0,
+                "target_s_km": target_position / 100.0,
+                "target_edge": target_edge.index,
+                "target_t": target_t,
+                "target_x_km": qx / 100.0,
+                "target_y_km": qy / 100.0,
+                "distance_m": distance_m,
+            })
+
+        run_integral = 0.0
+        for left, right in zip(run_samples, run_samples[1:]):
+            ds = right["progress_m"] - left["progress_m"]
+            run_integral += 0.5 * (left["distance_m"] + right["distance_m"]) * ds
+
+        run_length_m = span_units * 10.0
+        run_distances = [sample["distance_m"] for sample in run_samples]
+        component_summaries.append({
+            "run": run_index,
+            "start_km": component["start_km"],
+            "end_km": component["end_km"],
+            "wraps": bool(component["wraps"]),
+            "length_m": run_length_m,
+            "sample_count": len(run_samples),
+            "distance_integral_m2": run_integral,
+            "mean_distance_m": run_integral / run_length_m,
+            "min_sampled_distance_m": min(run_distances),
+            "max_sampled_distance_m": max(run_distances),
+        })
+        samples.extend(run_samples)
+        total_integral_m2 += run_integral
+        total_length_m += run_length_m
+        all_distances.extend(run_distances)
+
+    return {
+        "source": source.name,
+        "target": target.name,
+        "near_length_m": total_length_m,
+        "component_count": len(component_summaries),
+        "sample_count": len(samples),
+        "distance_integral_m2": total_integral_m2,
+        "mean_distance_m": total_integral_m2 / total_length_m if total_length_m else None,
+        "min_sampled_distance_m": min(all_distances) if all_distances else None,
+        "max_sampled_distance_m": max(all_distances) if all_distances else None,
+        "components": component_summaries,
+        "samples": samples,
+    }
+
+
+def analyze_selected_profiles(
+    rows: list[dict],
+    boundaries: dict[str, Boundary],
+    requested_pairs: list[tuple[str, str]],
+    radius_km: float,
+    step_m: float,
+) -> list[dict]:
+    """Build directed nearest-point profiles for explicitly selected prefecture pairs."""
+    label = _radius_label(radius_km)
+    profiles = []
+    for requested_a, requested_b in requested_pairs:
+        row = next((
+            item for item in rows
+            if {item["prefecture_a"], item["prefecture_b"]} == {requested_a, requested_b}
+        ), None)
+        if row is None:
+            raise ValueError(
+                f"pair {requested_a}-{requested_b} was not analyzed; "
+                "check the prefecture names and --profile-radius-km"
+            )
+        a_name, b_name = row["prefecture_a"], row["prefecture_b"]
+        runs = row["near_components"][label]
+        profile_a = analyze_boundary_profile(
+            boundaries[a_name], boundaries[b_name], runs["a"], step_m
+        )
+        profile_b = analyze_boundary_profile(
+            boundaries[b_name], boundaries[a_name], runs["b"], step_m
+        )
+        profiles.append({
+            "prefecture_a": a_name,
+            "prefecture_b": b_name,
+            "radius_km": radius_km,
+            "step_m": step_m,
+            "a_to_b": profile_a,
+            "b_to_a": profile_b,
+        })
+    return profiles
+
+
+def write_profile_csv(path: Path, profiles: list[dict]) -> None:
+    fields = [
+        "prefecture_a", "prefecture_b", "radius_km", "step_m", "direction",
+        "run", "sample", "progress_m", "source_s_km", "source_edge", "source_t",
+        "source_x_km", "source_y_km", "target_s_km", "target_edge", "target_t",
+        "target_x_km", "target_y_km", "distance_m",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for profile in profiles:
+            for direction in ("a_to_b", "b_to_a"):
+                for sample in profile[direction]["samples"]:
+                    writer.writerow({
+                        "prefecture_a": profile["prefecture_a"],
+                        "prefecture_b": profile["prefecture_b"],
+                        "radius_km": f"{profile['radius_km']:.6f}",
+                        "step_m": f"{profile['step_m']:.6f}",
+                        "direction": direction,
+                        **sample,
+                    })
+
+
 def analyze_layout(layout: list[tuple[str, int, int, int]], shapes: dict,
                    radii_km: list[float]) -> list[dict]:
     radii_units = radii_to_units(radii_km)
@@ -538,16 +744,32 @@ def main() -> None:
     parser.add_argument("--csv", type=Path, default=Path("contact_network.csv"))
     parser.add_argument("--json", type=Path, default=Path("contact_network.json"))
     parser.add_argument("--top", type=int, default=30)
+    parser.add_argument("--profile-pair", nargs=2, action="append", metavar=("A", "B"),
+                        help="also export nearest-point profiles for this prefecture pair; repeatable")
+    parser.add_argument("--profile-radius-km", type=float, default=0.01,
+                        help="maximum near-boundary radius used for profiles (default: 0.01 km)")
+    parser.add_argument("--profile-step-m", type=float, default=1.0,
+                        help="maximum arclength spacing between profile samples in metres (default: 1)")
+    parser.add_argument("--profile-csv", type=Path, default=Path("contact_profiles.csv"))
+    parser.add_argument("--profile-json", type=Path, default=Path("contact_profiles.json"))
     args = parser.parse_args()
     if args.top < 1 or not args.radii or any(radius < 0 for radius in args.radii):
         parser.error("--top must be positive and --radii must be nonnegative")
+    if args.profile_pair and (
+        not math.isfinite(args.profile_radius_km) or args.profile_radius_km < 0
+        or not math.isfinite(args.profile_step_m) or args.profile_step_m <= 0
+    ):
+        parser.error("--profile-radius-km must be nonnegative and --profile-step-m must be finite and positive")
 
     if metric is None:
         parser.error("run this command from todofuken/ so metric.py can be imported")
     shapes = metric.load_shapes()
     layout = metric.read_csv(args.layout) if Path(args.layout).is_file() else metric.read_code(args.layout, shapes)
     side, width, height, _, _ = metric.judge(layout, shapes)
-    radii_units = radii_to_units(args.radii)
+    analysis_radii = list(args.radii)
+    if args.profile_pair:
+        analysis_radii.append(args.profile_radius_km)
+    radii_units = radii_to_units(analysis_radii)
     radii = [r / 100.0 for r in radii_units]
     print(f"VALID input: {side / 100:.2f} km ({width / 100:.2f} x {height / 100:.2f} km)")
     print("Measuring boundary arclength within each radius; no parallel-edge filter is used.")
@@ -560,6 +782,39 @@ def main() -> None:
         "measurement": "two-sided arclength of each boundary lying within radius of the other complete boundary",
         "rows": rows,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    if args.profile_pair:
+        boundaries = {
+            name: make_boundary(name, angle, x, y, shapes)
+            for name, angle, x, y in layout
+        }
+        profiles = analyze_selected_profiles(
+            rows, boundaries, [tuple(pair) for pair in args.profile_pair],
+            args.profile_radius_km, args.profile_step_m,
+        )
+        write_profile_csv(args.profile_csv, profiles)
+        args.profile_json.parent.mkdir(parents=True, exist_ok=True)
+        args.profile_json.write_text(
+            json.dumps({
+                "layout_score_km": side / 100.0,
+                "radius_km": args.profile_radius_km,
+                "step_m": args.profile_step_m,
+                "profiles": profiles,
+            }, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"saved profiles: {args.profile_csv}")
+        print(f"saved profile details: {args.profile_json}")
+        for profile in profiles:
+            for direction in ("a_to_b", "b_to_a"):
+                detail = profile[direction]
+                print(
+                    f"{profile['prefecture_a']}-{profile['prefecture_b']} {direction}: "
+                    f"length={detail['near_length_m']:.1f} m, "
+                    f"mean gap={detail['mean_distance_m']:.3f} m, "
+                    f"integral={detail['distance_integral_m2']:.1f} m^2, "
+                    f"samples={detail['sample_count']}"
+                )
 
     print(f"near pairs (minimum gap <= {max(radii):.3f} km): {len(rows)}")
     print(f"saved: {args.csv}")
