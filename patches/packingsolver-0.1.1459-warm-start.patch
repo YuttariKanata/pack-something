@@ -1,0 +1,95 @@
+diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
+--- a/python/src/irregular.cpp
++++ b/python/src/irregular.cpp
+@@ -1,5 +1,9 @@
+ #include "common.hpp"
+ 
++#include "irregular/local_search.hpp"
++
++#include <cstdint>
++
+ #include <nanobind/stl/pair.h>
+ #include <nanobind/stl/tuple.h>
+ #include <nanobind/stl/variant.h>
+@@ -755,5 +755,70 @@
+                         });
+             },
+             nb::arg("instance"),
+             nb::arg("parameters") = default_optimize_parameters<OptimizeParameters>());
++
++    // Expose the native local search with a user-supplied initial solution.
++    // This is intentionally separate from optimize(): the initial layout is
++    // passed directly to local_search() and all items remain movable.
++    using LocalSearchHandle = OutputHandle<Instance, LocalSearchOutput>;
++    nb::class_<LocalSearchHandle> local_search_output(m, "LocalSearchOutput");
++    local_search_output
++        .def_prop_ro(
++                "solution",
++                [](const LocalSearchHandle& handle) -> const Solution& {
++                    return handle.output.solution_pool.best();
++                },
++                nb::rv_policy::reference_internal)
++        .def_prop_ro("solution_label", [](const LocalSearchHandle& handle) {
++            return handle.output.solution_pool.best_label();
++        })
++        .def_prop_ro("time", [](const LocalSearchHandle& handle) {
++            return handle.output.time;
++        });
++
++    m.def("local_search_with_initial_solution",
++            [](std::shared_ptr<Instance> instance,
++                const Solution& initial_solution,
++                double time_limit,
++                std::uint64_t seed,
++                Counter maximum_number_of_failed_separations,
++                Counter initial_separation_maximum_number_of_iterations_without_improvement,
++                Counter initial_separation_maximum_number_of_strikes,
++                int verbosity_level,
++                bool messages_to_stdout)
++            {
++                LocalSearchParameters parameters;
++                parameters.timer.set_time_limit(time_limit);
++                parameters.maximum_number_of_failed_separations
++                    = maximum_number_of_failed_separations;
++                parameters.initial_separation_maximum_number_of_iterations_without_improvement
++                    = initial_separation_maximum_number_of_iterations_without_improvement;
++                parameters.initial_separation_maximum_number_of_strikes
++                    = initial_separation_maximum_number_of_strikes;
++                parameters.verbosity_level = verbosity_level;
++                parameters.messages_to_stdout = messages_to_stdout;
++
++                return run_optimize<Instance, LocalSearchOutput>(
++                        instance,
++                        parameters,
++                        [&initial_solution, seed](
++                                const Instance& instance,
++                                const LocalSearchParameters& parameters) {
++                            std::mt19937_64 generator(seed);
++                            return irregular::local_search(
++                                    instance,
++                                    generator,
++                                    &initial_solution,
++                                    parameters);
++                        });
++            },
++            nb::arg("instance"),
++            nb::arg("initial_solution"),
++            nb::arg("time_limit") = 300.0,
++            nb::arg("seed") = 1,
++            nb::arg("maximum_number_of_failed_separations") = -1,
++            nb::arg("initial_separation_maximum_number_of_iterations_without_improvement") = -1,
++            nb::arg("initial_separation_maximum_number_of_strikes") = 10,
++            nb::arg("verbosity_level") = 1,
++            nb::arg("messages_to_stdout") = true);
+ }
+diff --git a/python/CMakeLists.txt b/python/CMakeLists.txt
+--- a/python/CMakeLists.txt
++++ b/python/CMakeLists.txt
+@@ -24,4 +24,6 @@
+     src/boxstacks.cpp
+     src/onedimensional.cpp
+     src/irregular.cpp)
++target_include_directories(_packingsolver PRIVATE
++    ${PROJECT_SOURCE_DIR}/src)
+ target_compile_features(_packingsolver PRIVATE cxx_std_17)
+*** End Patch
