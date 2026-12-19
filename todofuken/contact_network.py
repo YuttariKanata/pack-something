@@ -299,6 +299,70 @@ def _interval_length(edges: list[Edge], by_edge: dict[int, list[tuple[float, flo
     return total_units / 100.0
 
 
+
+def _near_components(
+    edges: list[Edge], by_edge: dict[int, list[tuple[float, float]]],
+) -> list[dict]:
+    """Return connected positive-length near-boundary runs in cyclic perimeter order.
+
+    start_km/end_km are arclength coordinates from the first vertex. For a run
+    crossing the ring seam, end_km is smaller than start_km and wraps is true.
+    """
+    perimeter_units = sum(edge.length for edge in edges)
+    if perimeter_units <= 0:
+        return []
+
+    pieces: list[tuple[float, float]] = []
+    offset = 0.0
+    for index, edge in enumerate(edges):
+        for lo, hi in _merge_intervals(by_edge.get(index, [])):
+            start = offset + lo * edge.length
+            end = offset + hi * edge.length
+            if end - start > 1e-9:
+                pieces.append((start, end))
+        offset += edge.length
+
+    if not pieces:
+        return []
+
+    pieces.sort()
+    merged: list[list[float]] = []
+    for start, end in pieces:
+        if not merged or start > merged[-1][1] + 1e-8:
+            merged.append([start, end])
+        else:
+            merged[-1][1] = max(merged[-1][1], end)
+
+    components: list[dict] = []
+    if (len(merged) > 1 and merged[0][0] <= 1e-8
+            and perimeter_units - merged[-1][1] <= 1e-8):
+        first, last = merged[0], merged[-1]
+        components.append({
+            "start_km": last[0] / 100.0,
+            "end_km": first[1] / 100.0,
+            "length_km": (perimeter_units - last[0] + first[1]) / 100.0,
+            "wraps": True,
+        })
+        middle = merged[1:-1]
+    else:
+        middle = merged
+
+    for start, end in middle:
+        components.append({
+            "start_km": start / 100.0,
+            "end_km": end / 100.0,
+            "length_km": (end - start) / 100.0,
+            "wraps": False,
+        })
+
+    components.sort(key=lambda item: (-item["length_km"], item["start_km"]))
+    return components
+
+
+def _longest_component_km(components: list[dict]) -> float:
+    return components[0]["length_km"] if components else 0.0
+
+
 def analyze_boundary_pair(
     a: Boundary, b: Boundary, radii_units: list[float],
 ) -> dict | None:
@@ -377,6 +441,7 @@ def analyze_boundary_pair(
         "coincident_boundary_a_km": _interval_length(a.edges, intervals_a.get(0, {})),
         "coincident_boundary_b_km": _interval_length(b.edges, intervals_b.get(0, {})),
         "near_lengths": {},
+        "near_components": {},
         "contact_geometry": {
             "vv_points_km": [[x / 100.0, y / 100.0] for x, y in sorted(vv_points)],
             "ve_points_km": [[x / 100.0, y / 100.0] for x, y in sorted(ve_points)],
@@ -387,12 +452,23 @@ def analyze_boundary_pair(
     for radius in radii_units:
         la = _interval_length(a.edges, intervals_a[radius])
         lb = _interval_length(b.edges, intervals_b[radius])
-        result["near_lengths"][_radius_label(radius / 100.0)] = {
+        components_a = _near_components(a.edges, intervals_a[radius])
+        components_b = _near_components(b.edges, intervals_b[radius])
+        label = _radius_label(radius / 100.0)
+        result["near_lengths"][label] = {
             "a_km": la,
             "b_km": lb,
             "balanced_km": min(la, lb),
             "a_fraction": la / (a.perimeter / 100.0) if a.perimeter else 0.0,
             "b_fraction": lb / (b.perimeter / 100.0) if b.perimeter else 0.0,
+            "a_run_count": len(components_a),
+            "b_run_count": len(components_b),
+            "a_longest_run_km": _longest_component_km(components_a),
+            "b_longest_run_km": _longest_component_km(components_b),
+        }
+        result["near_components"][label] = {
+            "a": components_a,
+            "b": components_b,
         }
     return result
 
@@ -422,8 +498,12 @@ def write_csv(path: Path, rows: list[dict], radii_km: list[float]) -> None:
               "vv_contacts", "ve_contacts", "ee_features", "coincident_boundary_a_km", "coincident_boundary_b_km"]
     for units in radii_units:
         label = _radius_label(units / 100.0)
-        fields.extend((f"a_near_km_{label}", f"b_near_km_{label}", f"balanced_near_km_{label}",
-                       f"a_fraction_{label}", f"b_fraction_{label}"))
+        fields.extend((
+            f"a_near_km_{label}", f"b_near_km_{label}", f"balanced_near_km_{label}",
+            f"a_fraction_{label}", f"b_fraction_{label}",
+            f"a_run_count_{label}", f"b_run_count_{label}",
+            f"a_longest_run_km_{label}", f"b_longest_run_km_{label}",
+        ))
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
@@ -436,6 +516,10 @@ def write_csv(path: Path, rows: list[dict], radii_km: list[float]) -> None:
                 flat[f"balanced_near_km_{radius}"] = f"{values['balanced_km']:.6f}"
                 flat[f"a_fraction_{radius}"] = f"{values['a_fraction']:.6f}"
                 flat[f"b_fraction_{radius}"] = f"{values['b_fraction']:.6f}"
+                flat[f"a_run_count_{radius}"] = values["a_run_count"]
+                flat[f"b_run_count_{radius}"] = values["b_run_count"]
+                flat[f"a_longest_run_km_{radius}"] = f"{values['a_longest_run_km']:.6f}"
+                flat[f"b_longest_run_km_{radius}"] = f"{values['b_longest_run_km']:.6f}"
             for key in fields:
                 if key in flat and isinstance(flat[key], float):
                     flat[key] = f"{flat[key]:.6f}"
