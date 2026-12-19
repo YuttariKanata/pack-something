@@ -1,0 +1,134 @@
+{
+    "bins": [
+        {
+            "copies": 1,
+            "id": 0,
+            "items": [
+                {
+                    "angle": 0.0,
+                    "id": 0,
+                    "item_shapes": [
+                        {
+                            "holes": [
+                                [
+                                    {
+                                        "type": "LineSegment",
+                                        "xe": 21.28125,
+                                        "xs": 27.0546875,
+                                        "ye": 34.484375,
+                                        "ys": 16.9375
+                                    },
+                                    {
+                                        "type": "LineSegment",
+                                        "xe": 15.52734375,
+                                        "xs": 21.28125,
+                                        "ye": 16.9375,
+                                        "ys": 34.484375
+                                    },
+                                    {
+                                        "type": "LineSegment",
+                                        "xe": 27.0546875,
+                                        "xs": 15.52734375,
+                                        "ye": 16.9375,
+                                        "ys": 16.9375
+                                    }
+                                ]
+                            ],
+                            "shape": [
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 32.625,
+                                    "xs": 29.46875,
+                                    "ye": 0.0,
+                                    "ys": 9.59375
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 42.625,
+                                    "xs": 32.625,
+                                    "ye": 0.0,
+                                    "ys": 0.0
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 25.625,
+                                    "xs": 42.625,
+                                    "ye": 45.5,
+                                    "ys": 0.0
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 16.90625,
+                                    "xs": 25.625,
+                                    "ye": 45.5,
+                                    "ys": 45.5
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 0.0,
+                                    "xs": 16.90625,
+                                    "ye": 0.0,
+                                    "ys": 45.5
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 9.96875,
+                                    "xs": 0.0,
+                                    "ye": 0.0,
+                                    "ys": 0.0
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 13.1171875,
+                                    "xs": 9.96875,
+                                    "ye": 9.59375,
+                                    "ys": 0.0
+                                },
+                                {
+                                    "type": "LineSegment",
+                                    "xe": 29.46875,
+                                    "xs": 13.1171875,
+                                    "ye": 9.59375,
+                                    "ys": 9.59375
+                                }
+                            ]
+                        }
+                    ],
+                    "mirror": false,
+                    "x": -0.21875,
+                    "y": 0.0
+                }
+            ],
+            "shape": [
+                {
+                    "type": "LineSegment",
+                    "xe": 0.0,
+                    "xs": 42.625,
+                    "ye": 45.5,
+                    "ys": 45.5
+                },
+                {
+                    "type": "LineSegment",
+                    "xe": 0.0,
+                    "xs": 0.0,
+                    "ye": 0.0,
+                    "ys": 45.5
+                },
+                {
+                    "type": "LineSegment",
+                    "xe": 42.625,
+                    "xs": 0.0,
+                    "ye": 0.0,
+                    "ys": 0.0
+                },
+                {
+                    "type": "LineSegment",
+                    "xe": 42.625,
+                    "xs": 42.625,
+                    "ye": 45.5,
+                    "ys": 0.0
+                }
+            ]
+        }
+    ]
+}

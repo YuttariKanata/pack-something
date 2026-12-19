@@ -1,0 +1,142 @@
+{
+  "run": 5,
+  "score": 195.7301667498897,
+  "width": 195.7301667498897,
+  "height": 195.7301667498897,
+  "order_name": "bbox_desc",
+  "letter_order": [
+    "W",
+    "M",
+    "Q",
+    "A",
+    "V",
+    "O",
+    "Y",
+    "X",
+    "C",
+    "G",
+    "T",
+    "K",
+    "H",
+    "N",
+    "S",
+    "R",
+    "U",
+    "D",
+    "P",
+    "Z",
+    "B",
+    "J",
+    "E",
+    "F",
+    "L",
+    "I"
+  ],
+  "python_seed": 20680134,
+  "transforms": {
+    "W": {
+      "quarter_turns": 2,
+      "vertex_offset": 2
+    },
+    "M": {
+      "quarter_turns": 1,
+      "vertex_offset": 1
+    },
+    "Q": {
+      "quarter_turns": 0,
+      "vertex_offset": 51
+    },
+    "A": {
+      "quarter_turns": 2,
+      "vertex_offset": 0
+    },
+    "V": {
+      "quarter_turns": 2,
+      "vertex_offset": 3
+    },
+    "O": {
+      "quarter_turns": 2,
+      "vertex_offset": 54
+    },
+    "Y": {
+      "quarter_turns": 2,
+      "vertex_offset": 6
+    },
+    "X": {
+      "quarter_turns": 3,
+      "vertex_offset": 5
+    },
+    "C": {
+      "quarter_turns": 3,
+      "vertex_offset": 94
+    },
+    "G": {
+      "quarter_turns": 3,
+      "vertex_offset": 15
+    },
+    "T": {
+      "quarter_turns": 0,
+      "vertex_offset": 2
+    },
+    "K": {
+      "quarter_turns": 3,
+      "vertex_offset": 5
+    },
+    "H": {
+      "quarter_turns": 1,
+      "vertex_offset": 2
+    },
+    "N": {
+      "quarter_turns": 3,
+      "vertex_offset": 0
+    },
+    "S": {
+      "quarter_turns": 2,
+      "vertex_offset": 110
+    },
+    "R": {
+      "quarter_turns": 2,
+      "vertex_offset": 7
+    },
+    "U": {
+      "quarter_turns": 2,
+      "vertex_offset": 3
+    },
+    "D": {
+      "quarter_turns": 1,
+      "vertex_offset": 4
+    },
+    "P": {
+      "quarter_turns": 3,
+      "vertex_offset": 27
+    },
+    "Z": {
+      "quarter_turns": 2,
+      "vertex_offset": 8
+    },
+    "B": {
+      "quarter_turns": 2,
+      "vertex_offset": 49
+    },
+    "J": {
+      "quarter_turns": 3,
+      "vertex_offset": 11
+    },
+    "E": {
+      "quarter_turns": 3,
+      "vertex_offset": 0
+    },
+    "F": {
+      "quarter_turns": 0,
+      "vertex_offset": 2
+    },
+    "L": {
+      "quarter_turns": 2,
+      "vertex_offset": 1
+    },
+    "I": {
+      "quarter_turns": 1,
+      "vertex_offset": 1
+    }
+  }
+}

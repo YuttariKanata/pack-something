@@ -1,0 +1,46 @@
+{
+  "source_sha256": "e34c8b7dff726a360dcdfd00ccb5c77a174e1235d0f8cc2cd1126dc3d6aa0e11",
+  "letters": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z"
+  ],
+  "geometry": "official outer ring only; counters filled for nesting approximation",
+  "unit": "mm, numerically equal to official px",
+  "source_coordinate_unit": "1/256 official px",
+  "conversion": "source coordinates divided by 256; 1 SVG mm = 1 official px",
+  "import_grid_not_sheet": [
+    341.375,
+    409.5
+  ],
+  "recommended_sheet": [
+    181.79,
+    181.79
+  ],
+  "recommended_spacing": 0.0,
+  "recommended_rotation_count": 360,
+  "recommended_mode": "Bounding box"
+}

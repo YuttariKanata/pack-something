@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="65.875mm" height="66.250mm" viewBox="0 0 65.875 66.250">
+  <!-- One path = one independent glyph. Coordinates are px, exported as mm. -->
+  <path id="letter-K" data-letter="K" d="M 49.0625,57.5000 L 37.9688,57.5000 L 26.2578,39.1289 L 21.3750,44.3789 L 21.3750,57.5000 L 12.0000,57.5000 L 12.0000,12.0000 L 21.3750,12.0000 L 21.3750,32.8438 L 25.5312,27.1562 L 37.1250,12.0000 L 48.6250,12.0000 L 32.4688,32.1328 Z" fill="#222" fill-rule="evenodd" stroke="none"/>
+</svg>
