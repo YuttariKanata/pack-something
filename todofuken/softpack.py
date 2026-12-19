@@ -42,7 +42,7 @@ STAGES = (
     Stage("rounded-medium", 3, 0.30, 0.35),
     Stage("light-smoothing", 2, 0.15, 0.30),
     Stage("almost-real", 1, 0.05, 0.20),
-    Stage("real-outline-shake", 0.00, 0.00, 0.00),
+    Stage("real-outline-shake", 0, 0.00, 0.00),
 )
 
 
@@ -174,9 +174,14 @@ def analyze_soft(
             forces[j][0] += fbx
             forces[j][1] += fby
 
-            ca, cb = a.geometry.centroid, b.geometry.centroid
-            torques[i] += (point_a[0] - ca.x) * fay - (point_a[1] - ca.y) * fax
-            torques[j] += (point_b[0] - cb.x) * fby - (point_b[1] - cb.y) * fbx
+            torques[i] += (
+                (point_a[0] - a.centroid[0]) * fay
+                - (point_a[1] - a.centroid[1]) * fax
+            )
+            torques[j] += (
+                (point_b[0] - b.centroid[0]) * fby
+                - (point_b[1] - b.centroid[1]) * fbx
+            )
 
     return total_penalty, [(x, y) for x, y in forces], torques
 
@@ -297,7 +302,7 @@ def save_best(
         "seed": seed,
         "iteration": iteration,
         "stage": stage,
-        "smoothing_km": smoothing,
+        "smoothing_passes": smoothing,
         "virtual_thickness_km_per_piece": thickness,
         "soft_penalty": round(penalty, 6),
         "elapsed_seconds": round(elapsed, 3),
@@ -372,10 +377,9 @@ def main() -> None:
         f"max rigid pairs={args.max_locked_pairs}"
     )
 
-    raw_shapes = shapes
     for stage_index, stage in enumerate(STAGES):
         stage_started = time.monotonic()
-        bases, fallback_count = make_soft_bases(raw_shapes, stage.smoothing_km)
+        bases = make_soft_bases(shapes, stage.smoothing_passes)
         states = make_soft_pieces(pieces, bases)
         target_gap = 2.0 * stage.thickness_km
         total_penalty, forces, torques = analyze_soft(states, target_gap)
@@ -387,7 +391,7 @@ def main() -> None:
             f"Stage {stage_index + 1}/{len(STAGES)} {stage.name}: "
             f"smooth_passes={stage.smoothing_passes}, "
             f"thickness={stage.thickness_km:.2f}km, "
-            f"soft_penalty={total_penalty:.3f}, fallbacks={fallback_count}"
+            f"soft_penalty={total_penalty:.3f}"
         )
 
         stage_iteration = 0
