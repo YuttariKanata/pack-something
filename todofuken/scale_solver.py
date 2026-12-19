@@ -52,6 +52,11 @@ STAGES = (
 )
 
 
+def squeeze_due(iteration: int, interval: int) -> bool:
+    """Whether a global-iteration contraction attempt is due."""
+    return iteration > 0 and iteration % interval == 0
+
+
 def make_field_piece(piece: compact.Piece, sample_step_units: float) -> FieldPiece:
     if sample_step_units <= 0:
         raise ValueError("sample step must be positive")
@@ -435,7 +440,7 @@ def main() -> None:
                 current_energy = compact.energy(pieces) + stage.pressure * field_cost
 
             # Use the global counter: stage_iteration resets at every scale.
-            if global_iteration % args.squeeze_every == 0:
+            if squeeze_due(global_iteration, args.squeeze_every):
                 squeeze_attempts += 1
                 stage_squeeze_attempts += 1
                 _, width, height = compact.metrics(pieces)
