@@ -39,6 +39,22 @@ def line_field_piece(x0: float, y0: float, x1: float, y1: float, step_km: float 
 
 
 class ScaleSolverTests(unittest.TestCase):
+    def test_polygon_area_centroid_sets_torque_origin(self):
+        vertices = [(0, 0), (1000, 0), (1000, 600), (0, 600)]
+        edges = []
+        for (ax, ay), (bx, by) in zip(vertices, vertices[1:] + vertices[:1]):
+            dx, dy = bx - ax, by - ay
+            edges.append(SimpleNamespace(
+                ax=ax, ay=ay, bx=bx, by=by, dx=dx, dy=dy,
+                length=math.hypot(dx, dy), length2=dx * dx + dy * dy,
+                minx=min(ax, bx), miny=min(ay, by),
+                maxx=max(ax, bx), maxy=max(ay, by),
+            ))
+        piece = SimpleNamespace(contact_edges=edges, bbox=(0, 0, 1000, 600))
+        state = scale_solver.make_field_piece(piece, 200.0)
+        self.assertAlmostEqual(state.center[0], 5.0)
+        self.assertAlmostEqual(state.center[1], 3.0)
+
     def test_boundary_sampling_preserves_perimeter_weight(self):
         edge = SimpleNamespace(
             ax=0, ay=0, bx=1000, by=0, dx=1000, dy=0,
