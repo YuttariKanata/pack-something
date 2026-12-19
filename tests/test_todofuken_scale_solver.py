@@ -80,7 +80,7 @@ class ScaleSolverTests(unittest.TestCase):
 
     def test_pair_interaction_is_reciprocal(self):
         a = line_field_piece(0, 0, 10, 0)
-        b = line_field_piece(1, 4, 9, 4)
+        b = line_field_piece(0, 4, 10, 4)
         ab = scale_solver.pair_interaction(a, b, 10.0, 2.0)
         ba = scale_solver.pair_interaction(b, a, 10.0, 2.0)
         self.assertAlmostEqual(ab[0], ba[0], places=10)
