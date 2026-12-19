@@ -67,10 +67,21 @@ def make_field_piece(piece: compact.Piece, sample_step_units: float) -> FieldPie
                 weight,
             ))
     x0, y0, x1, y1 = piece.bbox
+    area2 = cx_sum = cy_sum = 0.0
+    for edge in piece.contact_edges:
+        cross = edge.ax * edge.by - edge.bx * edge.ay
+        area2 += cross
+        cx_sum += (edge.ax + edge.bx) * cross
+        cy_sum += (edge.ay + edge.by) * cross
+    if abs(area2) > 1e-12:
+        center = (cx_sum / (3.0 * area2 * 100.0),
+                  cy_sum / (3.0 * area2 * 100.0))
+    else:
+        center = ((x0 + x1) * 0.005, (y0 + y1) * 0.005)
     return FieldPiece(
         edges=piece.contact_edges,
         bbox=piece.bbox,
-        center=((x0 + x1) * 0.005, (y0 + y1) * 0.005),
+        center=center,
         samples=samples,
     )
 
