@@ -104,19 +104,19 @@ def bbox_distance(a: SoftPiece, b: SoftPiece) -> float:
 
 def pair_interaction(
     a: SoftPiece, b: SoftPiece, target_gap: float, i: int, j: int,
-) -> tuple[float, tuple[float, float], tuple[float, float], float]:
+) -> tuple[float, tuple[float, float], tuple[float, float], tuple[float, float], float]:
     """Return soft penalty, A->B normal, closest points, and gap.
 
     Each piece has a virtual shell of thickness t, so the desired gap is 2t.
     The quadratic penalty is a soft contact spring, not a hard collision rule.
     """
     if target_gap <= 0 or bbox_distance(a, b) >= target_gap:
-        return 0.0, (0.0, 0.0), (0.0, 0.0), target_gap
+        return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), target_gap
 
     gap = float(a.geometry.distance(b.geometry))
     deficit = max(0.0, target_gap - gap)
     if deficit <= 0:
-        return 0.0, (0.0, 0.0), (0.0, 0.0), gap
+        return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), gap
 
     pa, pb = nearest_points(a.geometry, b.geometry)
     ax, ay = pa.x, pa.y
@@ -133,7 +133,7 @@ def pair_interaction(
         else:
             nx, ny = dx / norm, dy / norm
     penalty = deficit * deficit / target_gap
-    return penalty, (nx, ny), (ax, ay), gap
+    return penalty, (nx, ny), (ax, ay), (bx, by), gap
 
 
 def analyze_soft(
@@ -148,7 +148,7 @@ def analyze_soft(
     for i, a in enumerate(states):
         for j in range(i + 1, len(states)):
             b = states[j]
-            penalty, (nx, ny), point, gap = pair_interaction(
+            penalty, (nx, ny), point_a, point_b, gap = pair_interaction(
                 a, b, target_gap, i, j
             )
             if penalty <= 0:
@@ -163,8 +163,8 @@ def analyze_soft(
             forces[j][1] += fby
 
             ca, cb = a.geometry.centroid, b.geometry.centroid
-            torques[i] += (point[0] - ca.x) * fay - (point[1] - ca.y) * fax
-            torques[j] += (point[0] - cb.x) * fby - (point[1] - cb.y) * fbx
+            torques[i] += (point_a[0] - ca.x) * fay - (point_a[1] - ca.y) * fax
+            torques[j] += (point_b[0] - cb.x) * fby - (point_b[1] - cb.y) * fbx
 
     return total_penalty, [(x, y) for x, y in forces], torques
 
@@ -211,9 +211,9 @@ def inward_direction(pieces: list[compact.Piece], index: int) -> tuple[float, fl
 
 
 def make_single_proposal(
-    pieces: list[compact.Piece], states: list[SoftPiece],
+    pieces: list[compact.Piece],
     forces: list[tuple[float, float]], torques: list[float],
-    index: int, bases: dict, rng: random.Random,
+    index: int, shapes: dict, rng: random.Random,
     progress: float, slide_probability: float,
 ) -> dict[int, compact.Piece]:
     piece = pieces[index]
@@ -236,17 +236,15 @@ def make_single_proposal(
             vx, vy = ix, iy
         max_distance = round((1.0 + 3.0 * (1.0 - progress)) * 100)
         moved = compact.slide_single(
-            pieces, index, (vx, vy), bases, max_distance, step=100
+            pieces, index, (vx, vy), shapes, max_distance, step=100
         )
-        # compact.slide_single expects raw shapes, not proxy bases; the caller
-        # supplies a real-shape cache through the separate proposal path below.
         return {index: moved} if moved is not None else {}
 
     if rng.random() < 0.20:
         torque = max(-1.5, min(1.5, torques[index] * 0.08))
         da_deg = torque + rng.gauss(0.0, 0.65 * (1.0 - 0.7 * progress))
         da = round(da_deg * 100)
-        return {index: compact.rotate_single(piece, da or rng.choice((-1, 1)), bases)}
+        return {index: compact.rotate_single(piece, da or rng.choice((-1, 1)), shapes)}
 
     vx = fx + 0.22 * ix + rng.gauss(0.0, 0.24)
     vy = fy + 0.22 * iy + rng.gauss(0.0, 0.24)
@@ -259,7 +257,7 @@ def make_single_proposal(
     dy = round(vy / norm * distance_km * 100)
     return {
         index: compact.make_piece(
-            piece.name, piece.angle, piece.x + dx, piece.y + dy, bases
+            piece.name, piece.angle, piece.x + dx, piece.y + dy, shapes
         )
     }
 
@@ -413,7 +411,7 @@ def main() -> None:
                 weights = [1.0 + 2.0 * math.hypot(*force) for force in forces]
                 index = rng.choices(range(len(pieces)), weights=weights, k=1)[0]
                 moved = make_single_proposal(
-                    pieces, states, forces, torques, index, shapes,
+                    pieces, forces, torques, index, shapes,
                     rng, stage_progress, args.slide_probability,
                 )
 
@@ -422,8 +420,6 @@ def main() -> None:
                 candidate_soft = {
                     i: make_soft_piece(candidate_pieces[i], bases) for i in moved
                 }
-                moved_indices = set(moved)
-                old_affected = affected_penalty(states, {}, target_gap) if False else 0.0
                 # Calculate the local old/new interaction sums without
                 # recomputing every unaffected pair.
                 old_replacements = {i: states[i] for i in moved}
