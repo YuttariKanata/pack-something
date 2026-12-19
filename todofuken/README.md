@@ -2,45 +2,52 @@
 
 This directory contains the official offline checker/starter and experimental local-search solvers.
 
-## Recommended next experiment: smoothed outline + virtual thickness
+## Recommended experiment: multiscale reciprocal near-field search
 
-Start from the 763.63 km compaction result:
+Start from the 698.22 km world-record layout and use boundary interactions at kilometre scales:
 
 ~~~powershell
-uv run python .\softpack.py .\results\compact\best.csv --output-dir .\results\softpack --seconds 600 --seed 20261222
+uv run python .\scale_solver.py .\results\world-record\seed.csv --output-dir .\results\scale-search --seconds 600 --seed 20261223
 ~~~
 
-The optimizer writes:
+The solver writes:
 
-- **results/softpack/best.csv**: best official-valid layout
-- **results/softpack/best.png**: official-checker rendering
-- **results/softpack/best.json**: stage and score metadata
+- **results/scale-search/best.csv**: best official-valid layout found
+- **results/scale-search/best.png**: official-checker rendering
+- **results/scale-search/best.json**: score and search metadata
 
-No additional Python packages are required. The smoothed proxy outlines use a cyclic low-pass filter on the original vertices. The virtual shell thickness is represented as a target clearance of twice the per-piece thickness. A quadratic penalty creates approximate repulsive contact forces and torques when smoothed boundaries are closer than that target.
+The original polygon boundaries are sampled along arclength (default maximum step 2 km). For each nearby prefecture pair, each sample is matched to its nearest point on the other complete boundary. A reciprocal attraction field then supplies translation and torque directions. Samples beyond the current influence radius are ignored; samples outside the current dead-zone distance are attracted, while the dead zone itself has no artificial force.
 
-### Continuation schedule
+### Multiscale continuation
 
-| Stage | Smoothing passes | Virtual thickness per piece |
+| Stage | Influence radius | Attraction dead zone |
 |---|---:|---:|
-| Rounded / thick | 4 | 0.50 km |
-| Rounded / medium | 3 | 0.30 km |
-| Light smoothing | 2 | 0.15 km |
-| Almost real | 1 | 0.05 km |
-| Real-outline shake | 0 | 0 km |
+| Long-range | 20 km | 5 km |
+| Intermediate | 10 km | 2.5 km |
+| Short-range | 5 km | 1 km |
+| Jamming shake | 2 km | 0.25 km |
 
-Smoothing changes only a temporary proxy used to estimate contacts. The actual prefectures are always rigid and retain their original outlines. Every proposed real pose is checked with the official `metric.py` overlap predicate.
+This is a sampled, approximate boundary-distance potential, not an exact evaluation of near-boundary arclength and not a frictionless rigid-body equilibrium solver. Its purpose is to guide the search toward long reciprocal near-boundary configurations before shrinking the interaction scale. The exact original shapes are always moved as rigid bodies; every proposed move is checked against the official overlap predicate, and every saved best is rechecked with metric.judge(). The best layout is ranked by the official square side, not by the near-field potential.
 
-Only up to two disjoint pairs that are already in actual contact may be moved as rigid groups. All other prefectures move independently.
-
-This is a continuation-style soft-contact heuristic inspired by particle-packing methods. It is not an exact frictionless rigid-body simulation or a proof of mechanical jamming. The final stage removes the virtual shell and performs a small vibration using the original outlines.
+Use --sample-km 1 for denser boundary sampling, or --sample-km 3 for a faster/coarser search. The default input is already results/world-record/seed.csv, so the positional input can be omitted.
 
 Validate independently:
 
-~~~powershell
-uv run python .\metric.py .\results\softpack\best.csv --png .\results\softpack\verified.png
+~~~
+uv run python .\metric.py .\results\scale-search\best.csv --png .\results\scale-search\verified.png
 ~~~
 
-## Previous experiment: compaction + collision-limited sliding
+## Previous continuation experiment: smoothed outline + virtual thickness
+
+The earlier continuation prototype can still be run from the compaction result:
+
+~~~
+uv run python .\softpack.py .\results\compact\best.csv --output-dir .\results\softpack --seconds 600 --seed 20261222
+~~~
+
+It uses cyclically smoothed proxy outlines and a temporary virtual shell. This was useful as a prototype, but the world-record seed did not improve in the reported 600-second run. It is retained for comparison rather than recommended as the primary search.
+
+
 
 ~~~powershell
 uv run python .\compact.py .\submission.csv --output-dir .\results\compact --seconds 300 --seed 20261220
