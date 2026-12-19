@@ -86,7 +86,7 @@ def main() -> None:
         cx, cy = polygon_centroid(ring)
         centroids[name] = (cx, cy)
 
-        # shapes.json は0.01 km単位なのでkmへ変換し、重心を原点に移す。
+        # shapes.json の座標は 1/256 km 単位なのでkmへ変換し、重心を原点に移す。
         vertices = [
             (x / 256.0 - cx, y / 256.0 - cy)
             for x, y in ring
@@ -105,6 +105,12 @@ def main() -> None:
     parameters.time_limit = args.seconds
     parameters.verbosity_level = 1
     parameters.messages_to_stdout = True
+    parameters.optimization_mode = psi.OptimizationMode.Anytime
+
+    parameters.use_tree_search = False
+    parameters.use_column_generation = False
+    parameters.use_sequential_value_correction = False
+    parameters.use_local_search_direct_trigonometry = True
 
     print(f"PackingSolver開始: {len(names)} shapes")
     print(f"time limit: {args.seconds:.0f} seconds")

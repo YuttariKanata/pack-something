@@ -1,0 +1,192 @@
+=================================
+          PackingSolver          
+=================================
+
+Problem type
+------------
+Irregular
+
+Instance
+--------
+Objective:                    OpenDimensionXY
+Number of item types:         47
+Number of items:              47
+Number of fixed items:        0
+Number of bin types:          1
+Number of bins:               1
+Number of defects:            0
+Number of rectangular items:  0
+Number of circular items:     0
+Item-item minimum spacing:    0.02
+Open dim. XY aspect ratio:    1
+Total item area:              362303
+Smallest item area:           1208.06
+Largest item area:            78024.9
+Total item profit:            362303
+Largest item profit:          78024.9
+Largest item copies:          1
+Total bin area:               4e+06
+Largest bin cost:             4e+06
+
+        Time          XY           X           Y                         Comment
+        ----          --           -           -                         -------
+       0.457 1.32292e+06     1150.18     1138.73                LS-DT SF columns
+       0.499 1.32026e+06     569.005     1149.03              LS-DT SF it 0 it 0
+       0.527      653802     808.262      808.58              LS-DT SF it 1 it 0
+       0.548      652495     807.772     807.772              LS-DT SF it 2 it 0
+       0.571      651191     806.964     806.964              LS-DT SF it 3 it 0
+       0.594      649889     806.157     806.157              LS-DT SF it 4 it 0
+       0.599      648376     805.218     804.814              LS-DT SF it 5 it 0
+       0.609      647080     804.399     804.413              LS-DT SF it 6 it 0
+       0.622      645786     803.608     803.608              LS-DT SF it 7 it 0
+       0.627      644496     802.805     802.805              LS-DT SF it 8 it 0
+       0.640      643207     802.002     802.002              LS-DT SF it 9 it 0
+       0.665      641921       801.2       801.2             LS-DT SF it 10 it 0
+       0.682      640638     800.399     800.399             LS-DT SF it 11 it 0
+       0.687      639358     799.598     799.598             LS-DT SF it 12 it 0
+       0.701      638080     798.799     798.799             LS-DT SF it 13 it 0
+       0.707      635927      797.45      797.28             LS-DT SF it 14 it 0
+       0.717      634646     796.373     796.647             LS-DT SF it 15 it 0
+       0.728      633369      795.57     795.845             LS-DT SF it 16 it 0
+       0.740      632094     794.769     795.043             LS-DT SF it 17 it 0
+       0.755      630821     793.968     794.242             LS-DT SF it 18 it 0
+       0.787      629551     793.168     793.443             LS-DT SF it 19 it 0
+       0.817      628284     792.369     792.643             LS-DT SF it 20 it 0
+       0.846      627019     791.571     791.845             LS-DT SF it 21 it 0
+       0.861      625756     790.773     791.048             LS-DT SF it 22 it 0
+       0.868      624497     788.924     790.251             LS-DT SF it 23 it 0
+       0.873      623239     788.533     789.455             LS-DT SF it 24 it 0
+       0.878      621984     787.738      788.66             LS-DT SF it 25 it 0
+       0.887      620732     786.944     787.866             LS-DT SF it 26 it 0
+       0.892      619482      786.15     787.072             LS-DT SF it 27 it 0
+       0.901      618235     785.358     786.279             LS-DT SF it 28 it 0
+       0.923      616999     785.493     785.468             LS-DT SF it 29 it 0
+       0.929      615766     784.708     784.594             LS-DT SF it 30 it 0
+       0.947      614535     783.923     783.809             LS-DT SF it 31 it 0
+       0.960      613307     783.139     783.025             LS-DT SF it 32 it 0
+       0.978      612081     782.356     782.242             LS-DT SF it 33 it 0
+       0.983      610857     781.573      781.46             LS-DT SF it 34 it 0
+       0.995      609636     780.792     780.678             LS-DT SF it 35 it 0
+       1.001      608417     780.011     779.897             LS-DT SF it 36 it 0
+       1.015      607201     779.231     779.117             LS-DT SF it 37 it 0
+       1.027      605987     778.452     778.338             LS-DT SF it 38 it 0
+       1.038      604776     777.673      777.56             LS-DT SF it 39 it 0
+       1.049      603567     776.896     776.782             LS-DT SF it 40 it 0
+       1.054      602257     776.052     776.005             LS-DT SF it 41 it 0
+       1.067      601053     775.276     775.162             LS-DT SF it 42 it 0
+       1.085      599852     774.501     774.387             LS-DT SF it 43 it 0
+       1.107      598652     773.726     773.613             LS-DT SF it 44 it 0
+       1.125      597456     772.953     772.839             LS-DT SF it 45 it 0
+       1.143      596261      772.18     772.066             LS-DT SF it 46 it 0
+       1.159      595070     771.407     771.294             LS-DT SF it 47 it 0
+       1.197      593880     770.636     770.522             LS-DT SF it 48 it 0
+       1.220      592693     769.865     769.752             LS-DT SF it 49 it 0
+       1.243      591508     769.096     768.982             LS-DT SF it 50 it 0
+       1.267      590326     768.326     768.213             LS-DT SF it 51 it 0
+       1.280      589146     767.558     767.444             LS-DT SF it 52 it 0
+       1.292      587968     766.791     766.677             LS-DT SF it 53 it 0
+       1.313      586792     766.024      765.91             LS-DT SF it 54 it 0
+       1.334      585619     765.258     765.144             LS-DT SF it 55 it 0
+       1.368      584449     764.493     764.379             LS-DT SF it 56 it 0
+       1.376      583281     763.728     763.614             LS-DT SF it 57 it 0
+       1.402      582115     762.964     762.964             LS-DT SF it 58 it 0
+       1.424      580951     762.201     762.201             LS-DT SF it 59 it 0
+       1.430      579790     761.439     761.439             LS-DT SF it 60 it 0
+       1.446      578631     760.609     760.678             LS-DT SF it 61 it 0
+       1.467      577474     759.917     759.917             LS-DT SF it 62 it 0
+       1.491      576320     759.157     759.157             LS-DT SF it 63 it 0
+       1.512      575167     758.398     758.398             LS-DT SF it 64 it 0
+       1.529      574018      757.64      757.64             LS-DT SF it 65 it 0
+       1.555      572870     756.882     756.882             LS-DT SF it 66 it 0
+       1.578      571725     756.125     756.125             LS-DT SF it 67 it 0
+       1.593      570582     755.369     755.369             LS-DT SF it 68 it 0
+       1.620      569442     754.614     754.614             LS-DT SF it 69 it 0
+       1.646      568303     753.859     753.859             LS-DT SF it 70 it 0
+       1.682      567167     753.105     753.105             LS-DT SF it 71 it 0
+       1.736      566033     752.352     752.352             LS-DT SF it 72 it 0
+       1.811      564902       751.6       751.6             LS-DT SF it 73 it 0
+       1.846      563773     750.848     750.848             LS-DT SF it 74 it 0
+       2.004      562646     750.097     750.097             LS-DT SF it 75 it 0
+       2.035      561521     749.347     749.347             LS-DT SF it 76 it 0
+       2.093      560399      748.56     748.598             LS-DT SF it 77 it 0
+       2.111      559278     747.849     747.849             LS-DT SF it 78 it 0
+       2.154      558160     747.101     747.101             LS-DT SF it 79 it 0
+       2.199      557045     746.354     746.354             LS-DT SF it 80 it 0
+       2.280      555931     745.608     745.608             LS-DT SF it 81 it 0
+       2.347      554820     744.862     744.747             LS-DT SF it 82 it 0
+       2.363      553711     744.117     744.002             LS-DT SF it 83 it 0
+       2.376      552604     743.373     743.258             LS-DT SF it 84 it 0
+       2.402      551499      742.63     742.515             LS-DT SF it 85 it 0
+       2.895      550397     741.887     741.887             LS-DT SF it 86 it 0
+       2.924      549296     741.145     741.145             LS-DT SF it 87 it 0
+       2.972      548198     740.404     740.404             LS-DT SF it 88 it 0
+       2.985      547103     739.664     739.664             LS-DT SF it 89 it 0
+       3.038      546009     738.924     738.924             LS-DT SF it 90 it 0
+       3.058      544917     738.185     738.185             LS-DT SF it 91 it 0
+       3.069      543828     737.447     737.447             LS-DT SF it 92 it 0
+       3.178      542741      736.71      736.71             LS-DT SF it 93 it 0
+       3.209      541656     735.973     735.973             LS-DT SF it 94 it 0
+       3.239      540573     735.237     735.237             LS-DT SF it 95 it 0
+       3.263      539493     734.502     734.502             LS-DT SF it 96 it 0
+       3.281      538414     733.767     733.767             LS-DT SF it 97 it 0
+       7.562      537338     733.033     733.033             LS-DT SF it 98 it 0
+       8.503      536264       732.3       732.3             LS-DT SF it 99 it 0
+       8.516      535192     731.568     731.562            LS-DT SF it 100 it 0
+       8.526      534122     730.836     730.831            LS-DT SF it 101 it 0
+       8.558      533054     730.106     730.106            LS-DT SF it 102 it 0
+       8.577      531989     729.376     729.376            LS-DT SF it 103 it 0
+       8.613      530925     728.646     728.646            LS-DT SF it 104 it 0
+       8.677      529864     727.918     727.918            LS-DT SF it 105 it 0
+       8.820      528805      727.19      727.19            LS-DT SF it 106 it 0
+       8.908      527748     726.462     726.462            LS-DT SF it 107 it 0
+       9.999      526693     725.736     725.736            LS-DT SF it 108 it 0
+      10.033      525640      725.01      725.01            LS-DT SF it 109 it 0
+      10.057      524589     724.285     724.285            LS-DT SF it 110 it 0
+      10.086      523540     723.561     723.561            LS-DT SF it 111 it 0
+      62.113      522494     722.837     722.837            LS-DT SF it 112 it 3
+      63.657      521449     722.115     722.115            LS-DT SF it 113 it 0
+      65.441      520407     721.392     721.392            LS-DT SF it 114 it 0
+      67.258      519367     720.671     720.671            LS-DT SF it 115 it 0
+PackingSolver髢句ｧ・ 47 shapes
+time limit: 120 seconds
+item spacing: 0.020 km
+item order seed: 143
+VALID
+score: 720.68 km  (720.68 x 720.67)
+fill : 69.76%
+code : TP1Vq8AAAAEqcOUUCqrgAANSuEDr0gEV2KPMBtaQKGvAlYDwJQNHGCEID1nwJiRbFsAAAQAAAaM4ArXAB9MZu8BjNQPcIG-EBAmgPGAbQ0A13AD-xaeYAiGQAAmJhMCTJQDLsAHgAANAP7kETIAAPQESeQTkDSNgJoMKywDV7gIkQF7AC67ALCYf1cAnZAPo1CBwB1eQEFiMTsCLDgLVhJesBH8gAAqKaMCZEgHKrbQ8DUXQAAAH_YCH0gJjFM3wAArwKQvBcQDlTgM4yftMDtpABRQJ3oC9awDNfgwkAbYwEROH-0CIagAAeE-QDT3wLHLNNQCnUgI0IHQACdewEXnAisDBwAGtdY_cBW7gDjlQSkBuEgAAlVz0BvWgAs6GAkCW7AAGOfNAAkPgHaobWsDp9gLqVNdkDjDQDJlJNsCJGAPgAU5UCe2QOFDcCMC6xQPjkNoEC_2wEZiMhoA9RQHEd
+
+PackingSolver score : 720.68 km
+World record seed   : 698.22 km
+Fill rate           : 69.76%
+Candidate CSV       : C:\Users\Y_K_\wsp2\gh\pack-something\todofuken\results\packingsolver\run-2000-seed143\candidate.csv
+Candidate PNG       : C:\Users\Y_K_\wsp2\gh\pack-something\todofuken\results\packingsolver\run-2000-seed143\candidate.png
+縺ｾ縺荳也阜險倬鹸seed縺ｯ荳雁屓縺｣縺ｦ縺・∪縺帙ｓ縲・
+
+Final statistics
+----------------
+Time (s):              120.003
+Is proven infeasible:  0
+
+Solution
+--------
+Number of items:                 47 / 47 (100%)
+Item area:                       362303 / 362303 (100%)
+Item profit:                     362303 / 362303 (100%)
+Number of bins:                  1 / 1 (100%)
+Bin area:                        4000000 / 4000000 (100%)
+Bin cost:                        4e+06
+Full waste:                      3.6377e+06
+Full waste (%):                  90.9424
+X min:                           0
+Y min:                           0
+X max:                           720.671
+Y max:                           720.671
+Density X:                       0.251365
+Density Y:                       0.251365
+ODXY area:                       519367
+Leftover value:                  1.21148e+13
+Staircase leftover value:        3.48078e+06
+Total leftover value:            1.21148e+13
+Net cost:                        971298
+Total staircase leftover value:  3.48078e+06
