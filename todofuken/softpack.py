@@ -18,10 +18,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from shapely.affinity import rotate as geom_rotate, translate as geom_translate
-from shapely.geometry import Polygon
-from shapely.ops import nearest_points
-
 import compact
 import metric
 
@@ -29,65 +25,77 @@ import metric
 @dataclass(frozen=True, slots=True)
 class Stage:
     name: str
-    smoothing_km: float
+    smoothing_passes: int
     thickness_km: float
     pressure: float
 
 
 @dataclass(frozen=True, slots=True)
 class SoftPiece:
-    geometry: object
-    bounds: tuple[float, float, float, float]
+    edges: list
+    bbox: tuple[int, int, int, int]
+    centroid: tuple[float, float]
 
 
 STAGES = (
-    Stage("rounded-thick", 0.35, 0.50, 0.40),
-    Stage("rounded-medium", 0.20, 0.30, 0.35),
-    Stage("light-smoothing", 0.08, 0.15, 0.30),
-    Stage("almost-real", 0.00, 0.05, 0.20),
+    Stage("rounded-thick", 4, 0.50, 0.40),
+    Stage("rounded-medium", 3, 0.30, 0.35),
+    Stage("light-smoothing", 2, 0.15, 0.30),
+    Stage("almost-real", 1, 0.05, 0.20),
     Stage("real-outline-shake", 0.00, 0.00, 0.00),
 )
 
 
-def make_soft_bases(shapes: dict, smoothing_km: float) -> tuple[dict, int]:
-    """Create smoothed local-coordinate proxy polygons.
+def smooth_ring(
+    ring: list[tuple[int, int]], passes: int,
+) -> list[tuple[int, int]]:
+    """Apply a cyclic low-pass filter without changing the vertex count."""
+    points = list(ring)
+    for _ in range(passes):
+        count = len(points)
+        points = [
+            (
+                round((points[(i - 1) % count][0] + 2 * points[i][0] + points[(i + 1) % count][0]) / 4),
+                round((points[(i - 1) % count][1] + 2 * points[i][1] + points[(i + 1) % count][1]) / 4),
+            )
+            for i in range(count)
+        ]
+    return points
 
-    Opening by buffer(-r).buffer(r) removes small protrusions/notches and
-    rounds rough details. If an erosion would destroy a prefecture, that
-    prefecture falls back to its original outline for this stage.
-    """
-    bases = {}
-    fallback_count = 0
-    for name, rings in shapes.items():
-        raw_ring = rings[0]
-        coords = [(u / 256.0, -v / 256.0) for u, v in raw_ring]
-        base = Polygon(coords)
-        if not base.is_valid:
-            base = base.buffer(0)
-        if smoothing_km > 0:
-            eroded = base.buffer(-smoothing_km, quad_segs=6, join_style="round")
-            if eroded.is_empty:
-                fallback_count += 1
-            else:
-                smoothed = eroded.buffer(smoothing_km, quad_segs=6, join_style="round")
-                if smoothed.is_empty or not smoothed.is_valid:
-                    fallback_count += 1
-                else:
-                    base = smoothed
-        bases[name] = base
-    return bases, fallback_count
+
+def make_soft_bases(shapes: dict, smoothing_passes: int) -> dict:
+    return {
+        name: smooth_ring(rings[0], smoothing_passes)
+        for name, rings in shapes.items()
+    }
+
+
+def polygon_centroid(points: list[tuple[int, int]]) -> tuple[float, float]:
+    """Area centroid of a single closed ring, returned in km."""
+    area2 = 0
+    cx = 0
+    cy = 0
+    for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+        cross = x1 * y2 - x2 * y1
+        area2 += cross
+        cx += (x1 + x2) * cross
+        cy += (y1 + y2) * cross
+    if area2 == 0:
+        return (
+            sum(x for x, _ in points) / len(points) / 100.0,
+            sum(y for _, y in points) / len(points) / 100.0,
+        )
+    return cx / (3.0 * area2 * 100.0), cy / (3.0 * area2 * 100.0)
 
 
 def make_soft_piece(piece: compact.Piece, bases: dict) -> SoftPiece:
-    """Place a proxy in km coordinates using the official clockwise angle convention."""
-    geometry = geom_rotate(
-        bases[piece.name], -piece.angle / 100.0,
-        origin=(0.0, 0.0), use_radians=False,
+    ring = metric.turned([bases[piece.name]], piece.angle)[0]
+    placed = [(piece.x + u, piece.y + v) for u, v in ring]
+    return SoftPiece(
+        edges=compact.make_edges(ring, piece.x, piece.y),
+        bbox=metric.box([placed]),
+        centroid=polygon_centroid(placed),
     )
-    geometry = geom_translate(
-        geometry, xoff=piece.x / 100.0, yoff=piece.y / 100.0
-    )
-    return SoftPiece(geometry, geometry.bounds)
 
 
 def make_soft_pieces(pieces: list[compact.Piece], bases: dict) -> list[SoftPiece]:
@@ -95,45 +103,49 @@ def make_soft_pieces(pieces: list[compact.Piece], bases: dict) -> list[SoftPiece
 
 
 def bbox_distance(a: SoftPiece, b: SoftPiece) -> float:
-    ax0, ay0, ax1, ay1 = a.bounds
-    bx0, by0, bx1, by1 = b.bounds
-    dx = max(0.0, ax0 - bx1, bx0 - ax1)
-    dy = max(0.0, ay0 - by1, by0 - ay1)
-    return math.hypot(dx, dy)
+    ax0, ay0, ax1, ay1 = a.bbox
+    bx0, by0, bx1, by1 = b.bbox
+    dx = max(0, ax0 - bx1, bx0 - ax1)
+    dy = max(0, ay0 - by1, by0 - ay1)
+    return math.hypot(dx, dy) / 100.0
 
 
 def pair_interaction(
     a: SoftPiece, b: SoftPiece, target_gap: float, i: int, j: int,
-) -> tuple[float, tuple[float, float], tuple[float, float], tuple[float, float], float]:
-    """Return soft penalty, A->B normal, closest points, and gap.
+) -> tuple[
+    float, tuple[float, float], tuple[float, float],
+    tuple[float, float], float,
+]:
+    """Return soft penalty, A->B normal, closest points, and gap in km.
 
-    Each piece has a virtual shell of thickness t, so the desired gap is 2t.
-    The quadratic penalty is a soft contact spring, not a hard collision rule.
+    A virtual shell of thickness t on each piece is represented by a desired
+    boundary gap of 2t. The quadratic penalty is a soft spring, not a hard
+    collision rule.
     """
     if target_gap <= 0 or bbox_distance(a, b) >= target_gap:
         return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), target_gap
 
-    gap = float(a.geometry.distance(b.geometry))
+    gap_units, pa_units, pb_units = compact.closest_boundaries(a.edges, b.edges)
+    gap = gap_units / 100.0
     deficit = max(0.0, target_gap - gap)
     if deficit <= 0:
         return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), gap
 
-    pa, pb = nearest_points(a.geometry, b.geometry)
-    ax, ay = pa.x, pa.y
-    bx, by = pb.x, pb.y
+    pa = (pa_units[0] / 100.0, pa_units[1] / 100.0)
+    pb = (pb_units[0] / 100.0, pb_units[1] / 100.0)
     if gap > 1e-9:
-        nx, ny = (bx - ax) / gap, (by - ay) / gap
+        nx, ny = (pb[0] - pa[0]) / gap, (pb[1] - pa[1]) / gap
     else:
-        ca, cb = a.geometry.centroid, b.geometry.centroid
-        dx, dy = cb.x - ca.x, cb.y - ca.y
+        dx, dy = b.centroid[0] - a.centroid[0], b.centroid[1] - a.centroid[1]
         norm = math.hypot(dx, dy)
         if norm <= 1e-12:
             angle = (i * 0.754877666 + j * 0.569840296) * math.tau
             nx, ny = math.cos(angle), math.sin(angle)
         else:
             nx, ny = dx / norm, dy / norm
+
     penalty = deficit * deficit / target_gap
-    return penalty, (nx, ny), (ax, ay), (bx, by), gap
+    return penalty, (nx, ny), pa, pb, gap
 
 
 def analyze_soft(
@@ -373,7 +385,7 @@ def main() -> None:
 
         print(
             f"Stage {stage_index + 1}/{len(STAGES)} {stage.name}: "
-            f"smooth={stage.smoothing_km:.2f}km, "
+            f"smooth_passes={stage.smoothing_passes}, "
             f"thickness={stage.thickness_km:.2f}km, "
             f"soft_penalty={total_penalty:.3f}, fallbacks={fallback_count}"
         )
@@ -451,7 +463,7 @@ def main() -> None:
                         save_best(
                             pieces, shapes, args.output_dir, args.seed,
                             global_iteration, stage.name,
-                            stage.smoothing_km, stage.thickness_km,
+                            stage.smoothing_passes, stage.thickness_km,
                             total_penalty, elapsed,
                         )
                         print(
