@@ -47,7 +47,7 @@ uv run python .\softpack.py .\results\compact\best.csv --output-dir .\results\so
 
 It uses cyclically smoothed proxy outlines and a temporary virtual shell. This was useful as a prototype, but the world-record seed did not improve in the reported 600-second run. It is retained for comparison rather than recommended as the primary search.
 
-
+## Previous experiment: compaction + collision-limited sliding
 
 ~~~powershell
 uv run python .\compact.py .\submission.csv --output-dir .\results\compact --seconds 300 --seed 20261220
