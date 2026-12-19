@@ -49,6 +49,8 @@ It uses cyclically smoothed proxy outlines and a temporary virtual shell. This w
 
 ## Previous experiment: compaction + collision-limited sliding
 
+Run the earlier compaction-first baseline:
+
 ~~~powershell
 uv run python .\compact.py .\submission.csv --output-dir .\results\compact --seconds 300 --seed 20261220
 ~~~
