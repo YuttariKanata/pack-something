@@ -11,18 +11,9 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "packingsolver", specifier = "==0.1.1459" }]
+requires-dist = [{ name = "packingsolver" }]
 
 [[package]]
 name = "packingsolver"
 version = "0.1.1459"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f3/a2/56f3791a8b4f42fe7c7513d10abb1278b9601f43f132a30abba66f2a19aa/packingsolver-0.1.1459.tar.gz", hash = "sha256:bc81bb2225b4b27a719027cabc5ae26544181a391441d9dca773abc2cf104184", size = 1272960, upload-time = "2026-12-19T02:20:00.979Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/53/775b05fad21f3795cfaf98fd54d577e2d4bf6664825e9d939e00ea40e04c/packingsolver-0.1.1459-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:edcc95dd3843f6b42f1b60151233c6067468afe7452e8735c8fb118a2507a74b", size = 5632028, upload-time = "2026-12-19T02:19:50.624Z" },
-    { url = "https://files.pythonhosted.org/packages/bb/d7/ca9a8c74efd6f2035298aa945bbf6093aae1044a21e5a459745ec762ee5a/packingsolver-0.1.1459-cp312-abi3-macosx_11_0_x86_64.whl", hash = "sha256:e8ad1abd2e77726920c6d45164102ab466642b17522ee6d412fbecde0599b4bc", size = 6337725, upload-time = "2026-12-19T02:19:52.945Z" },
-    { url = "https://files.pythonhosted.org/packages/32/83/2c9c1c25c34222d50f56155cfeb9a864c656df8b7d611bc8c17e10c3dc5f/packingsolver-0.1.1459-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:f99974ce3c04549cdeb63ae7462ac46474f954c2a5b41c43807d0d4b8a41c3c4", size = 7362471, upload-time = "2026-12-19T02:19:54.626Z" },
-    { url = "https://files.pythonhosted.org/packages/da/39/04ad36f49425d6dea1f62deebed763137e28df0776802ca4fe6e76f58b48/packingsolver-0.1.1459-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:41ede0f4d4b97031182f511abe35c029ebbdcbfcff3544935e0b3c83bc27fbc8", size = 8008242, upload-time = "2026-12-19T02:19:56.321Z" },
-    { url = "https://files.pythonhosted.org/packages/2f/2c/f9cf2e75b5d5652945be63b33db15dbd19373abd18217a24da3277f348c7/packingsolver-0.1.1459-cp312-abi3-win32.whl", hash = "sha256:4dfd1b90000b998d8d1f232c35460ebf00d6b93206772be3db94205b65f6eb4c", size = 4904252, upload-time = "2026-12-19T02:19:58.038Z" },
-    { url = "https://files.pythonhosted.org/packages/90/f7/27f3827dc40b8d134afdf55101870ae3e5324bef2172a9b3edee31149745/packingsolver-0.1.1459-cp312-abi3-win_amd64.whl", hash = "sha256:5a665c6ec7b07fef785f61e8adb98906babc02282a11e76d475f8e4621b8dde7", size = 5374931, upload-time = "2026-12-19T02:19:59.51Z" },
-]
+source = { path = ".deps/packingsolver" }
