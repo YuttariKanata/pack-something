@@ -196,6 +196,8 @@ def choose_disjoint_pairs(
     contact_tolerance: float, min_parallel: float,
 ) -> list[tuple[int, int]]:
     """Greedily retain at most maximum disjoint pairs; no triples/components."""
+    if maximum <= 0:
+        return []
     selected = []
     used = set()
     for pair in pairs:
@@ -273,7 +275,7 @@ def try_contract(
     pieces: list[Piece], axis: int, pairs: list[tuple[int, int]],
     shapes: dict,
 ) -> list[Piece] | None:
-    for step in (0.00005, 0.0001, 0.0002, 0.0004, 0.0008, 0.0012):
+    for step in (0.0012, 0.0008, 0.0004, 0.0002, 0.0001, 0.00005):
         candidate = contract_layout(pieces, axis, pairs, shapes, step)
         if metrics(candidate)[1 + axis] < metrics(pieces)[1 + axis] and valid_all(candidate):
             return candidate
