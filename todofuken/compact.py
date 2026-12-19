@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compact and vibrate a Todofuken Packing layout.
+r"""Compact and vibrate a Todofuken Packing layout.
 
 Run from this directory:
     uv run python .\compact.py .\submission.csv --seconds 300
@@ -301,12 +301,80 @@ def approach_pair(
         {pair.j: make_piece(b.name, b.angle, b.x - 2 * dx, b.y - 2 * dy, shapes)},
     )
     for moved in proposals:
-        if valid_replacement(pieces, moved):
+        if moved and valid_replacement(pieces, moved):
             candidate = replace(pieces, moved)
             new_gap, _, _ = closest_boundaries(candidate[pair.i], candidate[pair.j])
             if new_gap < gap:
                 return candidate
     return None
+
+
+def slide_single(
+    pieces: list[Piece], index: int, direction: tuple[float, float],
+    shapes: dict, max_distance: int, step: int = 100,
+) -> Piece | None:
+    """Move one piece along a ray until just before its first collision.
+
+    Distances are sampled in official hundredths of km. Once the first
+    colliding sample is found, integer bisection refines the last valid
+    translation. The piece itself is never scaled or rotated here.
+    """
+    vx, vy = direction
+    norm = math.hypot(vx, vy)
+    if norm == 0 or max_distance <= 0 or step <= 0:
+        return None
+    vx, vy = vx / norm, vy / norm
+    original = pieces[index]
+    low = 0
+    high = None
+    best = None
+
+    distance = min(step, max_distance)
+    while True:
+        dx = round(vx * distance)
+        dy = round(vy * distance)
+        candidate = make_piece(
+            original.name, original.angle,
+            original.x + dx, original.y + dy, shapes,
+        )
+        if valid_replacement(pieces, {index: candidate}):
+            low = distance
+            best = candidate
+            if distance >= max_distance:
+                return best
+            distance = min(max_distance, distance + step)
+        else:
+            high = distance
+            break
+
+    if low == 0:
+        # Try the nearest official coordinate unit; there may be a narrow
+        # feasible movement smaller than the coarse sampling step.
+        for distance in range(1, min(step, max_distance) + 1):
+            candidate = make_piece(
+                original.name, original.angle,
+                original.x + round(vx * distance),
+                original.y + round(vy * distance), shapes,
+            )
+            if not valid_replacement(pieces, {index: candidate}):
+                high = distance
+                break
+            low, best = distance, candidate
+
+    if high is None or best is None:
+        return best
+    while high - low > 1:
+        middle = (low + high) // 2
+        candidate = make_piece(
+            original.name, original.angle,
+            original.x + round(vx * middle),
+            original.y + round(vy * middle), shapes,
+        )
+        if valid_replacement(pieces, {index: candidate}):
+            low, best = middle, candidate
+        else:
+            high = middle
+    return best
 
 
 def move_toward_center(pieces: list[Piece], index: int, rng: random.Random) -> tuple[float, float]:
@@ -363,6 +431,9 @@ def main() -> None:
     ap.add_argument("--contact-tolerance", type=float, default=0.03)
     ap.add_argument("--contact-parallel", type=float, default=0.25)
     ap.add_argument("--temperature", type=float, default=0.35)
+    ap.add_argument("--slide-probability", type=float, default=0.58)
+    ap.add_argument("--slide-distance", type=float, default=8.0)
+    ap.add_argument("--slide-step", type=float, default=1.0)
     args = ap.parse_args()
     if args.seconds <= 0 or args.iterations <= 0 or args.log_every <= 0:
         ap.error("seconds, iterations and log-every must be positive")
@@ -370,8 +441,10 @@ def main() -> None:
         ap.error("--max-gap must be positive and --max-locked-pairs must be 0, 1 or 2")
     if not 0 < args.angle_tolerance < 90 or args.contact_tolerance < 0:
         ap.error("invalid angle/contact tolerance")
-    if args.temperature <= 0:
-        ap.error("--temperature must be positive")
+    if args.temperature <= 0 or not 0.0 <= args.slide_probability <= 1.0:
+        ap.error("temperature must be positive and slide-probability in [0, 1]")
+    if args.slide_distance <= 0 or args.slide_step <= 0:
+        ap.error("slide-distance and slide-step must be positive")
 
     shapes = metric.load_shapes()
     initial_layout = metric.read_csv(args.input)
@@ -387,6 +460,8 @@ def main() -> None:
     accepted = 0
     compressed = 0
     approached = 0
+    slid = 0
+    rotated = 0
     groups: list[tuple[int, int]] = []
     candidates = pair_candidates(pieces, round(args.max_gap * 100), args.angle_tolerance)
 
@@ -441,14 +516,26 @@ def main() -> None:
         if len(indices) == 1:
             i = indices[0]
             p = pieces[i]
-            vx, vy = move_toward_center(pieces, i, rng)
-            norm = max(1e-12, math.hypot(vx, vy))
-            distance = abs(rng.gauss(0.0, sigma_km * 100.0))
-            dx, dy = round(vx / norm * distance), round(vy / norm * distance)
-            da = round(rng.gauss(0.0, sigma_deg * 100.0))
-            if rng.random() < 0.22:
+            roll = rng.random()
+            if roll < args.slide_probability:
+                vx, vy = move_toward_center(pieces, i, rng)
+                max_distance = round(args.slide_distance * (0.25 + 0.75 * (1.0 - progress)) * 100)
+                slide_step = round(args.slide_step * 100)
+                slid_piece = slide_single(
+                    pieces, i, (vx, vy), shapes, max_distance, slide_step
+                )
+                moved = {i: slid_piece} if slid_piece is not None else {}
+                if slid_piece is not None:
+                    slid += 1
+            elif roll < args.slide_probability + 0.30:
+                da = round(rng.gauss(0.0, sigma_deg * 100.0))
                 moved = {i: rotate_single(p, da or rng.choice((-1, 1)), shapes)}
+                rotated += 1
             else:
+                vx, vy = move_toward_center(pieces, i, rng)
+                norm = max(1e-12, math.hypot(vx, vy))
+                distance = rng.gauss(0.0, sigma_km * 100.0)
+                dx, dy = round(vx / norm * distance), round(vy / norm * distance)
                 moved = {i: make_piece(p.name, p.angle, p.x + dx, p.y + dy, shapes)}
         else:
             dx = round(rng.gauss(0.0, sigma_km * 100.0))
@@ -456,7 +543,7 @@ def main() -> None:
             da = round(rng.gauss(0.0, sigma_deg * 100.0))
             moved = move_group(pieces, indices, shapes, dx, dy, da)
 
-        if valid_replacement(pieces, moved):
+        if moved and valid_replacement(pieces, moved):
             candidate = replace(pieces, moved)
             candidate_energy = energy(candidate)
             delta = candidate_energy - current_energy
@@ -488,7 +575,8 @@ def main() -> None:
     final = metric.judge(best_rows, shapes)
     final_pairs = pair_candidates(make_pieces(best_rows, shapes), 500, args.angle_tolerance)
     actual_contacts = sum(p.gap <= args.contact_tolerance for p in final_pairs)
-    print(f"Finished: {elapsed:.1f}s, accepted={accepted}, compressed={compressed}, pair-approaches={approached}")
+    print(f"Finished: {elapsed:.1f}s, accepted={accepted}, compressed={compressed}, "
+          f"pair-approaches={approached}, slides={slid}, rotations={rotated}")
     print(f"Best: {final[0] / 100:.2f} km ({final[1] / 100:.2f} x {final[2] / 100:.2f})")
     print(f"Official recheck: VALID; near pairs={len(final_pairs)}, actual contact pairs={actual_contacts}")
     print(f"Output: {args.output_dir / 'best.csv'}")
