@@ -19,6 +19,7 @@ def rectangle(x0: int, y0: int, x1: int, y1: int) -> softpack.SoftPiece:
         edges=compact.make_edges(ring, x0, y0),
         bbox=(x0, y0, x1, y1),
         centroid=((x0 + x1) / 200.0, (y0 + y1) / 200.0),
+        vertices=[(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
     )
 
 
