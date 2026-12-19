@@ -8,8 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 TODOfUKEN = ROOT / "todofuken"
 sys.path.insert(0, str(TODOfUKEN))
 
-from contact_network import (Boundary, Edge, analyze_boundary_pair, analyze_boundary_profile, capsule_intervals,
-                              radii_to_units, _radius_label, _segment_contact, _near_components)
+from contact_network import (
+    Boundary, Edge, analyze_boundary_pair, analyze_boundary_profile, capsule_intervals,
+    radii_to_units, _radius_label, _segment_contact, _near_components,
+)
 
 
 class CurvedBoundaryProximityTests(unittest.TestCase):
