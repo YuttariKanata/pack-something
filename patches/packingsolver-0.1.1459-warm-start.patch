@@ -1,12 +1,11 @@
 diff --git a/python/src/irregular.cpp b/python/src/irregular.cpp
 --- a/python/src/irregular.cpp
 +++ b/python/src/irregular.cpp
-@@ -7,4 +7,5 @@
+@@ -7,3 +7,4 @@
  #include "packingsolver/irregular/instance_builder.hpp"
  #include "packingsolver/irregular/optimize.hpp"
  #include "packingsolver/irregular/solution_builder.hpp"
 +#include "../../src/irregular/local_search.hpp"
-
 @@ -747,12 +748,70 @@
      m.def("optimize",
              [](std::shared_ptr<Instance> instance, const OptimizeParameters& parameters) {
