@@ -267,7 +267,7 @@ def _merge_intervals(intervals: list[tuple[float, float]]) -> list[tuple[float, 
     if not intervals:
         return []
     intervals.sort()
-    merged: list[list[float]] = [[intervals[0][0], intervals[0][1]]
+    merged: list[list[float]] = [[intervals[0][0], intervals[0][1]]]
     for lo, hi in intervals[1:]:
         if lo > merged[-1][1] + 1e-10:
             merged.append([lo, hi])
