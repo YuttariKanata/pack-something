@@ -31,7 +31,7 @@ warm-startランナーは `--no-sync` を付けて実行します。
 ```powershell
 uv run --no-sync python .\todofuken\packingsolver_warm_start.py `
     --seconds 300 `
-    --spacing 0.01 `
+    --spacing 0.00 `
     --seed 1 `
     --bin-size 698.20 `
     --output-dir .\todofuken\results\packingsolver\warm-start-seed1
@@ -51,7 +51,7 @@ uv run --no-sync python .\todofuken\packingsolver_warm_start.py `
     $seed = $_
     uv run --no-sync python .\todofuken\packingsolver_warm_start.py `
         --seconds 300 `
-        --spacing 0.01 `
+        --spacing 0.00 `
         --seed $seed `
         --bin-size 698.20 `
         --output-dir ".\todofuken\results\packingsolver\warm-start-seed$seed"
