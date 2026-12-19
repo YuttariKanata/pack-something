@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TODOfUKEN = ROOT / "todofuken"
 sys.path.insert(0, str(TODOfUKEN))
 
-from contact_network import (Boundary, Edge, analyze_boundary_pair, capsule_intervals,\n                              radii_to_units, _radius_label, _segment_contact)
+from contact_network import (Boundary, Edge, analyze_boundary_pair, capsule_intervals,
+                              radii_to_units, _radius_label, _segment_contact)
 
 
 class CurvedBoundaryProximityTests(unittest.TestCase):
@@ -113,7 +114,8 @@ class CurvedBoundaryProximityTests(unittest.TestCase):
         self.assertEqual(_radius_label(units[0] / 100.0), "0.000229")
         self.assertEqual(_radius_label(units[1] / 100.0), "0.001")
         self.assertEqual(_radius_label(units[2] / 100.0), "0.010")
-\n    def test_disjoint_segments_have_no_exact_contact(self):
+
+    def test_disjoint_segments_have_no_exact_contact(self):
         result = _segment_contact(Edge(0, 0, 0, 100, 0), Edge(0, 0, 10, 100, 10))
         self.assertIsNone(result)
 
