@@ -515,7 +515,7 @@ def save_best(
     temporary.replace(output / "best.csv")
     metric.write_png(output / "best.png", placed, side)
     metadata = {
-        "algorithm": "sampled reciprocal near-field attraction with rigid collision checks",
+        "algorithm": "sampled reciprocal near-field attraction with rigid pair/triple vibration",
         "seed": seed,
         "iteration": iteration,
         "stage": stage,
@@ -594,7 +594,7 @@ def main() -> None:
     stage_seconds = args.seconds / len(STAGES)
     global_iteration = 0
     accepted = 0
-    groups: list[vibrate.Group] = []
+    groups: list[vibrate.Group] = discover_groups(pieces, args)
     group_proposed = group_valid = group_accepted = 0
     single_proposed = single_valid = single_accepted = 0
     squeeze_attempts = 0
@@ -607,6 +607,11 @@ def main() -> None:
     print(
         f"near-field stages={len(STAGES)}, sample step={args.sample_km:.2f} km; "
         f"output={args.output_dir}; group probability={args.group_probability:.2f}"
+    )
+    print(
+        f"initial rigid groups={len(groups)} "
+        f"(pairs={sum(len(g.indices) == 2 for g in groups)}, "
+        f"triples={sum(len(g.indices) == 3 for g in groups)})"
     )
 
     for stage in STAGES:
@@ -648,7 +653,7 @@ def main() -> None:
                 )
                 current_energy = compact.energy(pieces) + stage.pressure * field_cost
 
-            if global_iteration == 1 or global_iteration % args.rebuild_groups_every == 0:
+            if global_iteration > 1 and global_iteration % args.rebuild_groups_every == 0:
                 groups = discover_groups(pieces, args)
 
             # Use the global counter: stage_iteration resets at every scale.
