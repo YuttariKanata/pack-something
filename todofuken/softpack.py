@@ -35,6 +35,7 @@ class SoftPiece:
     edges: list
     bbox: tuple[int, int, int, int]
     centroid: tuple[float, float]
+    vertices: list[tuple[int, int]]
 
 
 STAGES = (
@@ -95,6 +96,7 @@ def make_soft_piece(piece: compact.Piece, bases: dict) -> SoftPiece:
         edges=compact.make_edges(ring, piece.x, piece.y),
         bbox=metric.box([placed]),
         centroid=polygon_centroid(placed),
+        vertices=placed,
     )
 
 
@@ -110,42 +112,60 @@ def bbox_distance(a: SoftPiece, b: SoftPiece) -> float:
     return math.hypot(dx, dy) / 100.0
 
 
+def support_point(
+    vertices: list[tuple[int, int]], direction: tuple[float, float],
+) -> tuple[float, float]:
+    nx, ny = direction
+    x, y = max(vertices, key=lambda p: p[0] * nx + p[1] * ny)
+    return x / 100.0, y / 100.0
+
+
 def pair_interaction(
     a: SoftPiece, b: SoftPiece, target_gap: float, i: int, j: int,
 ) -> tuple[
     float, tuple[float, float], tuple[float, float],
     tuple[float, float], float,
 ]:
-    """Return soft penalty, A->B normal, closest points, and gap in km.
+    """Return soft penalty, approximate normal, support points, and gap in km.
 
-    A virtual shell of thickness t on each piece is represented by a desired
-    boundary gap of 2t. The quadratic penalty is a soft spring, not a hard
-    collision rule.
+    The minimum gap comes from the spatial-hash segment-distance routine.
+    The force direction is estimated from the polygon centroids, and the
+    moment arms use support points in that direction.
     """
     if target_gap <= 0 or bbox_distance(a, b) >= target_gap:
         return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), target_gap
 
-    gap_units, pa_units, pb_units = compact.closest_boundaries(a.edges, b.edges)
+    max_gap_units = math.ceil(target_gap * 100)
+    gap_units, _, _ = compact.pair_metrics(
+        a.edges, b.edges, max_gap_units, 1.0
+    )
+    if not math.isfinite(gap_units):
+        return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), target_gap
     gap = gap_units / 100.0
     deficit = max(0.0, target_gap - gap)
     if deficit <= 0:
         return 0.0, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), gap
 
-    pa = (pa_units[0] / 100.0, pa_units[1] / 100.0)
-    pb = (pb_units[0] / 100.0, pb_units[1] / 100.0)
-    if gap > 1e-9:
-        nx, ny = (pb[0] - pa[0]) / gap, (pb[1] - pa[1]) / gap
-    else:
-        dx, dy = b.centroid[0] - a.centroid[0], b.centroid[1] - a.centroid[1]
+    dx = b.centroid[0] - a.centroid[0]
+    dy = b.centroid[1] - a.centroid[1]
+    norm = math.hypot(dx, dy)
+    if norm <= 1e-12:
+        acx = (a.bbox[0] + a.bbox[2]) * 0.005
+        acy = (a.bbox[1] + a.bbox[3]) * 0.005
+        bcx = (b.bbox[0] + b.bbox[2]) * 0.005
+        bcy = (b.bbox[1] + b.bbox[3]) * 0.005
+        dx, dy = bcx - acx, bcy - acy
         norm = math.hypot(dx, dy)
-        if norm <= 1e-12:
-            angle = (i * 0.754877666 + j * 0.569840296) * math.tau
-            nx, ny = math.cos(angle), math.sin(angle)
-        else:
-            nx, ny = dx / norm, dy / norm
+    if norm <= 1e-12:
+        angle = (i * 0.754877666 + j * 0.569840296) * math.tau
+        nx, ny = math.cos(angle), math.sin(angle)
+    else:
+        nx, ny = dx / norm, dy / norm
 
+    point_a = support_point(a.vertices, (nx, ny))
+    point_b = support_point(b.vertices, (-nx, -ny))
     penalty = deficit * deficit / target_gap
-    return penalty, (nx, ny), pa, pb, gap
+    return penalty, (nx, ny), point_a, point_b, gap
 
 
 def analyze_soft(
