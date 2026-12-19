@@ -161,14 +161,14 @@ def pair_interaction(
                 force_b_x -= fx
                 force_b_y -= fy
                 torque_a += (sample.x - a.center[0]) * fy - (sample.y - a.center[1]) * fx
-                torque_b += (qy - b.center[1]) * (-fx) - (qx - b.center[0]) * (-fy)
+                torque_b += (qx - b.center[0]) * (-fy) - (qy - b.center[1]) * (-fx)
             else:
                 force_b_x += fx
                 force_b_y += fy
                 force_a_x -= fx
                 force_a_y -= fy
                 torque_b += (sample.x - b.center[0]) * fy - (sample.y - b.center[1]) * fx
-                torque_a += (qy - a.center[1]) * (-fx) - (qx - a.center[0]) * (-fy)
+                torque_a += (qx - a.center[0]) * (-fy) - (qy - a.center[1]) * (-fx)
 
     integrate(a, b, True)
     integrate(b, a, False)
